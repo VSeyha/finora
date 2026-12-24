@@ -34,6 +34,9 @@ spring:
           auth: ${MAIL_SMTP_AUTH:false}
           starttls:
             enable: ${MAIL_SMTP_STARTTLS:false}
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
 
 finora:
   security:
@@ -54,6 +57,9 @@ finora:
     full-name: ${FINORA_ADMIN_NAME:Finora Admin}
 
 management:
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:
