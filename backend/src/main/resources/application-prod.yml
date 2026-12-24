@@ -1,0 +1,22 @@
+# Production Spring Profile (SPRING_PROFILES_ACTIVE=prod)
+# Requires explicit secrets via environment variables.
+
+finora:
+  security:
+    cookie-secure: ${COOKIE_SECURE:true}
+    cookie-same-site: ${COOKIE_SAME_SITE:None}
+
+spring:
+  mail:
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:true}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:true}
+
+logging:
+  level:
+    root: INFO
+    com.finora: INFO
+    org.hibernate.SQL: WARN

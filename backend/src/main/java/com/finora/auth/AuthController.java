@@ -89,7 +89,7 @@ public class AuthController {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, rawToken)
                 .httpOnly(true)
                 .secure(securityProperties.isCookieSecure())
-                .sameSite("Lax")
+                .sameSite(securityProperties.getCookieSameSite())
                 .path("/api/v1/auth")
                 .maxAge(Duration.ofDays(securityProperties.getRefreshTokenExpirationDays()))
                 .build();
@@ -100,7 +100,7 @@ public class AuthController {
         ResponseCookie cookie = ResponseCookie.from(REFRESH_COOKIE_NAME, "")
                 .httpOnly(true)
                 .secure(securityProperties.isCookieSecure())
-                .sameSite("Lax")
+                .sameSite(securityProperties.getCookieSameSite())
                 .path("/api/v1/auth")
                 .maxAge(Duration.ZERO)
                 .build();

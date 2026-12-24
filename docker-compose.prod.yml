@@ -1,0 +1,89 @@
+# Production Docker Compose with Caddy Automatic HTTPS (Let's Encrypt)
+# Usage:
+#   cp .env.prod.example .env.prod
+#   # Fill secrets & DOMAIN in .env.prod
+#   docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    container_name: finora-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - finora_caddy_data:/data
+      - finora_caddy_config:/config
+    depends_on:
+      - frontend
+      - backend
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: finora-postgres-prod
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-finora}
+      POSTGRES_USER: ${POSTGRES_USER:-finora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+    volumes:
+      - finora_pgdata_prod:/var/lib/postgresql/data
+      - ./backups:/backups
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-finora} -d ${POSTGRES_DB:-finora}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: finora-backend-prod
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-finora}
+      POSTGRES_USER: ${POSTGRES_USER:-finora}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required (min 32 chars)}
+      FRONTEND_ORIGIN: https://${DOMAIN:-localhost}
+      COOKIE_SECURE: "true"
+      COOKIE_SAME_SITE: "Lax"
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-false}
+      FINORA_ADMIN_EMAIL: ${FINORA_ADMIN_EMAIL:-admin@finora.app}
+      FINORA_ADMIN_PASSWORD: ${FINORA_ADMIN_PASSWORD:?FINORA_ADMIN_PASSWORD is required}
+      MAIL_HOST: ${MAIL_HOST:-smtp.resend.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:-resend}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@finora.app}
+      RECEIPTS_STORAGE_PATH: /app/data/receipts
+    volumes:
+      - finora_receipts_prod:/app/data/receipts
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: finora-frontend-prod
+    restart: unless-stopped
+    environment:
+      NUXT_PUBLIC_API_BASE: https://${DOMAIN:-localhost}/api/v1
+    depends_on:
+      - backend
+
+volumes:
+  finora_pgdata_prod:
+  finora_receipts_prod:
+  finora_caddy_data:
+  finora_caddy_config:

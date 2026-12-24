@@ -14,6 +14,7 @@ Finora is a full-stack personal finance management platform built with **Java 21
 | 4 | **Budgets, Savings & Notifications** | Base-currency budgets with category limits, non-duplicating 80%/100% threshold alerts, bucket-allocation savings goals (progress capped at 100%, auto-complete), Net Worth neutrality |
 | 5 | **Recurring Transactions** | ShedLock JDBC distributed lock, `anchor_day` month-end/leap-year math, DB unique idempotency (`BR-15`), failure notifications & controlled manual retries |
 | 6 | **Dashboard, Reports & Exports** | Apache ECharts Income vs. Expense bar & Expense category donut, Monthly/Income/Expense/Cash Flow reports (transfers excluded), CSV & PDF exports, Personal Data JSON export, GitHub Actions CI |
+| + | **Enhancements** | Mobile-first responsive navigation & cards, Loan Calculator (down payment, monthly payment, reducing/flat rate, amortization & CSV), English + Khmer (`km`) i18n, Admin User Management (`/admin/users`, RBAC) |
 
 ## Quick Start (Local Development)
 
@@ -52,6 +53,7 @@ cd frontend && npm run typecheck && npm run build
 
 ## Documentation
 
+- [Production Deployment Guide (Free Cloud & Self-Hosted Docker/Caddy)](docs/DEPLOYMENT.md)
 - [Software Requirements Specification (SRS v1.0.0)](docs/SRS.md)
 - [System Architecture & Free-Tier Stack](docs/ARCHITECTURE.md)
 - [PostgreSQL Database Schema & ERD](docs/DATABASE_SCHEMA.md)

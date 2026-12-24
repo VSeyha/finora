@@ -1,0 +1,44 @@
+# Render Blueprint — Free-Tier Backend Deployment
+# Docs: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: finora-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    plan: free
+    region: singapore
+    healthCheckPath: /actuator/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false # jdbc:postgresql://<neon-host>/<db>?sslmode=require
+      - key: POSTGRES_USER
+        sync: false
+      - key: POSTGRES_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: FRONTEND_ORIGIN
+        sync: false # e.g. https://finora.vercel.app
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: COOKIE_SAME_SITE
+        value: "None"
+      - key: SWAGGER_ENABLED
+        value: "true"
+      - key: FINORA_ADMIN_EMAIL
+        value: admin@finora.app
+      - key: FINORA_ADMIN_PASSWORD
+        sync: false
+      - key: MAIL_HOST
+        value: smtp.resend.com
+      - key: MAIL_PORT
+        value: "587"
+      - key: MAIL_USERNAME
+        value: resend
+      - key: MAIL_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        value: no-reply@finora.app

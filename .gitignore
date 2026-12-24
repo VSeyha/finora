@@ -1,7 +1,13 @@
 # Environment
 .env
 .env.local
+.env.prod
 *.local
+
+# Runtime Data & Backups
+backups/
+data/
+backend/data/
 
 # Java / Maven
 backend/target/
