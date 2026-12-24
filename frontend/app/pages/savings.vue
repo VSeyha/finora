@@ -27,7 +27,7 @@
           <UInput v-model="goalForm.targetAmount" type="number" step="0.01" min="0.01" placeholder="5000.00" class="w-full" required />
         </UFormField>
         <UFormField label="Currency" required>
-          <USelect v-model="goalForm.currencyCode" :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']" class="w-full" />
+          <USelect v-model="goalForm.currencyCode" :items="['USD', 'KHR']" class="w-full" />
         </UFormField>
         <UFormField label="Deadline (optional)">
           <UInput v-model="goalForm.deadline" type="date" class="w-full" />

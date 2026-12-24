@@ -26,7 +26,7 @@
         </UFormField>
 
         <UFormField :label="t.settings.baseCurrency">
-          <USelect v-model="prefs.baseCurrencyCode" :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']" class="w-full" />
+          <USelect v-model="prefs.baseCurrencyCode" :items="['USD', 'KHR']" class="w-full" />
         </UFormField>
 
         <UFormField :label="t.settings.timezone">

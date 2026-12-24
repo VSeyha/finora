@@ -21,7 +21,7 @@
       <UFormField :label="t.auth.baseCurrency" required>
         <USelect
           v-model="form.baseCurrencyCode"
-          :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']"
+          :items="['USD', 'KHR']"
           class="w-full"
         />
       </UFormField>

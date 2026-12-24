@@ -64,7 +64,7 @@
             <USelect v-model="createForm.role" :items="['USER', 'ADMIN']" class="w-full" />
           </UFormField>
           <UFormField :label="t.auth.baseCurrency">
-            <USelect v-model="createForm.baseCurrencyCode" :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']" class="w-full" />
+            <USelect v-model="createForm.baseCurrencyCode" :items="['USD', 'KHR']" class="w-full" />
           </UFormField>
           <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
             <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>

@@ -134,7 +134,7 @@ backend/src/main/java/com/finora/
 - **Failure Policy**: Scheduled executions respect the account's `allow_overdraft` flag (and `credit_limit` for credit cards). If funds are insufficient or the account is archived, the system logs a `FAILED` execution, creates a `RECURRING_FAILED` notification, advances `next_execution_date` so future occurrences stay on schedule, and lets the user trigger a controlled manual retry via the UI/API.
 
 ### ADR-08: Multi-Currency Budgets & FX Sync (BR-07, BR-11, BR-20)
-- **FX Source**: Daily scheduled sync from the free open endpoint (`open.er-api.com`, no API key required, covers USD, KHR, THB, EUR, JPY, and 160+ ISO 4217 currencies) persisted in `exchange_rates`, with manual rate override supported on transactions and transfers.
+- **FX Source**: Daily scheduled sync from the free open endpoint (`open.er-api.com`, no API key required, syncs active currencies USD and KHR) persisted in `exchange_rates`, with manual rate override supported on transactions and transfers.
 - **Budget Aggregation**: Budgets default to the user's `base_currency_code` and sum qualifying expense transactions using their stored historical `base_amount`, keeping budgets 100% consistent with Dashboard and Reports.
 
 ### ADR-05: Strict User Data Isolation (FR-01-005, BR-19)
@@ -145,7 +145,7 @@ backend/src/main/java/com/finora/
 ### ADR-06: Monetary Precision & JSON Serialization (Section 9)
 - Database: `NUMERIC(19, 4)` for amounts and balances; `NUMERIC(19, 8)` for exchange rates.
 - Java: `BigDecimal` only (zero `double`/`float` in financial code).
-- API JSON: Monetary values serialized as **strings** (e.g. `"125.50"`) formatted to the currency's ISO 4217 minor unit (`USD: 2`, `KHR: 2`, `THB: 2`, `EUR: 2`, `JPY: 0`) using `RoundingMode.HALF_UP`.
+- API JSON: Monetary values serialized as **strings** (e.g. `"125.50"`) formatted to the currency's ISO 4217 minor unit (`USD: 2`, `KHR: 2`) using `RoundingMode.HALF_UP`.
 
 ### ADR-07: Authentication & Session Security (FR-01, NFR-02)
 - Passwords hashed with **Argon2id** (`Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8()`).

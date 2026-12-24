@@ -60,7 +60,7 @@
         </UFormField>
 
         <UFormField label="Currency" required>
-          <USelect v-model="form.currencyCode" :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']" class="w-full" />
+          <USelect v-model="form.currencyCode" :items="['USD', 'KHR']" class="w-full" />
         </UFormField>
 
         <UFormField :label="form.type === 'CREDIT_CARD' ? 'Current Owed Balance' : 'Opening Balance'" required>

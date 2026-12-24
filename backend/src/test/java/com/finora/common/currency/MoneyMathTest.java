@@ -11,7 +11,7 @@ class MoneyMathTest {
     @Test
     void formatsCurrencyAccordingToIsoMinorUnits() {
         assertThat(MoneyMath.formatAmount(new BigDecimal("125.5"), 2)).isEqualTo("125.50");
-        assertThat(MoneyMath.formatAmount(new BigDecimal("1500.6"), 0)).isEqualTo("1501"); // JPY 0 decimals HALF_UP
+        assertThat(MoneyMath.formatAmount(new BigDecimal("1500.6"), 0)).isEqualTo("1501"); // 0 decimals HALF_UP
         assertThat(MoneyMath.formatAmount(new BigDecimal("10.005"), 2)).isEqualTo("10.01"); // HALF_UP
     }
 
@@ -25,12 +25,12 @@ class MoneyMathTest {
         );
         assertThat(usd).isEqualByComparingTo("100.00");
 
-        // 100 USD -> JPY at 152.35 -> 15235 JPY (0 decimals)
-        BigDecimal jpy = MoneyMath.convert(
+        // 100 USD -> KHR at 4050.00 -> 405000.00 KHR (2 decimals)
+        BigDecimal khr = MoneyMath.convert(
                 new BigDecimal("100.00"),
-                new BigDecimal("152.35"),
-                0
+                new BigDecimal("4050.00"),
+                2
         );
-        assertThat(jpy).isEqualByComparingTo("15235");
+        assertThat(khr).isEqualByComparingTo("405000.00");
     }
 }

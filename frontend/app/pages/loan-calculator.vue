@@ -317,9 +317,6 @@ const { t } = useI18n()
 const currencies = [
   { code: 'USD', symbol: '$', digits: 2 },
   { code: 'KHR', symbol: '៛', digits: 2 },
-  { code: 'THB', symbol: '฿', digits: 2 },
-  { code: 'EUR', symbol: '€', digits: 2 },
-  { code: 'JPY', symbol: '¥', digits: 0 },
 ]
 
 const currencyCode = ref(auth.user?.baseCurrencyCode || 'USD')

@@ -20,13 +20,10 @@ public class ExchangeRateService {
     private static final Logger log = LoggerFactory.getLogger(ExchangeRateService.class);
     private static final String OPEN_ER_API_URL = "https://open.er-api.com/v6/latest/USD";
 
-    // Baseline fallback USD rates so offline/dev environments always resolve USD/KHR/THB/EUR/JPY
+    // Baseline fallback USD rates so offline/dev environments always resolve USD/KHR
     private static final Map<String, BigDecimal> FALLBACK_USD_RATES = Map.of(
             "USD", BigDecimal.ONE,
-            "KHR", new BigDecimal("4050.00000000"),
-            "THB", new BigDecimal("34.50000000"),
-            "EUR", new BigDecimal("0.92000000"),
-            "JPY", new BigDecimal("152.00000000")
+            "KHR", new BigDecimal("4050.00000000")
     );
 
     private final ExchangeRateRepository exchangeRateRepository;
@@ -100,7 +97,7 @@ public class ExchangeRateService {
     }
 
     /**
-     * Daily FX rate sync from free open.er-api.com (no API key required; covers USD, KHR, THB, EUR, JPY).
+     * Daily FX rate sync from free open.er-api.com (no API key required; syncs active currencies: USD, KHR).
      */
     @Scheduled(cron = "0 0 1 * * *", zone = "UTC")
     @Transactional

@@ -108,8 +108,6 @@ Initial support:
 
 - USD — US Dollar.
 - KHR — Cambodian Riel.
-- THB — Thai Baht.
-- EUR — Euro.
 
 The application should support adding other ISO 4217 currencies without changing its core business logic.
 
@@ -1473,9 +1471,6 @@ Examples:
 | -------- | ----------------: |
 | USD      |                 2 |
 | KHR      |                 2 |
-| THB      |                 2 |
-| EUR      |                 2 |
-| JPY      |                 0 |
 
 Do not hardcode two decimal places for every currency.
 
