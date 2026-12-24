@@ -1,0 +1,148 @@
+package com.finora.auth;
+
+import com.finora.category.DefaultCategorySeeder;
+import com.finora.common.config.FinoraSecurityProperties;
+import com.finora.common.currency.CurrencyRepository;
+import com.finora.common.error.FinoraException;
+import com.finora.common.security.JwtService;
+import com.finora.user.User;
+import com.finora.user.UserRepository;
+import com.finora.user.UserStatus;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTest {
+
+    @Mock private UserRepository userRepository;
+    @Mock private CurrencyRepository currencyRepository;
+    @Mock private RefreshTokenRepository refreshTokenRepository;
+    @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Mock private DefaultCategorySeeder defaultCategorySeeder;
+
+    private PasswordEncoder passwordEncoder;
+    private JwtService jwtService;
+    private AuthService authService;
+
+    @BeforeEach
+    void setUp() {
+        FinoraSecurityProperties props = new FinoraSecurityProperties();
+        props.setJwtSecret("finora-unit-test-secret-key-at-least-256-bits-long-2026-abcdef");
+        props.setAccessTokenExpirationMs(900_000L);
+        props.setRefreshTokenExpirationDays(14);
+
+        passwordEncoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+        jwtService = new JwtService(props);
+        authService = new AuthService(
+                userRepository,
+                currencyRepository,
+                refreshTokenRepository,
+                passwordResetTokenRepository,
+                defaultCategorySeeder,
+                passwordEncoder,
+                jwtService,
+                props,
+                Optional.empty(),
+                "no-reply@finora.local"
+        );
+    }
+
+    @Test
+    void registerHashesPasswordSeedsCategoriesAndIssuesTokens() {
+        var req = new AuthDtos.RegisterRequest("Seyha Vet", "Seyha@Finora.app", "StrongPass1", "StrongPass1", "USD");
+        when(userRepository.existsByEmailIgnoreCase("seyha@finora.app")).thenReturn(false);
+        when(currencyRepository.existsByCodeAndActiveTrue("USD")).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        AuthService.SessionResult result = authService.register(req);
+
+        assertThat(result.response().accessToken()).isNotBlank();
+        assertThat(result.rawRefreshToken()).isNotBlank();
+        assertThat(result.response().user().email()).isEqualTo("seyha@finora.app");
+        assertThat(jwtService.parseAccessToken(result.response().accessToken())).isPresent();
+        verify(defaultCategorySeeder).seedForUser(result.response().user().id());
+        verify(refreshTokenRepository).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void registerRejectsDuplicateEmail() {
+        var req = new AuthDtos.RegisterRequest("Seyha Vet", "dup@finora.app", "StrongPass1", "StrongPass1", "USD");
+        when(userRepository.existsByEmailIgnoreCase("dup@finora.app")).thenReturn(true);
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void registerRejectsPasswordMismatch() {
+        var req = new AuthDtos.RegisterRequest("Seyha Vet", "new@finora.app", "StrongPass1", "Different1", "USD");
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void loginRejectsWrongPassword() {
+        User u = new User();
+        u.setId(UUID.randomUUID());
+        u.setEmail("user@finora.app");
+        u.setPasswordHash(passwordEncoder.encode("CorrectPass1"));
+        u.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByEmailIgnoreCase("user@finora.app")).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> authService.login(new AuthDtos.LoginRequest("user@finora.app", "WrongPass1")))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void refreshRotatesTokenAndRevokesPrevious() {
+        UUID userId = UUID.randomUUID();
+        String rawOld = "old-raw-refresh-token";
+        RefreshToken stored = new RefreshToken();
+        stored.setUserId(userId);
+        stored.setTokenHash(AuthService.sha256Hex(rawOld));
+        stored.setExpiresAt(Instant.now().plusSeconds(3600));
+
+        User u = new User();
+        u.setId(userId);
+        u.setFullName("Seyha Vet");
+        u.setEmail("user@finora.app");
+        u.setBaseCurrencyCode("USD");
+        u.setStatus(UserStatus.ACTIVE);
+
+        when(refreshTokenRepository.findByTokenHash(AuthService.sha256Hex(rawOld))).thenReturn(Optional.of(stored));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+
+        AuthService.SessionResult rotated = authService.refresh(rawOld);
+
+        assertThat(stored.getRevokedAt()).isNotNull();
+        assertThat(rotated.rawRefreshToken()).isNotEqualTo(rawOld);
+        assertThat(rotated.response().accessToken()).isNotBlank();
+        verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+    }
+}
