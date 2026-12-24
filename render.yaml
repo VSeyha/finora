@@ -13,7 +13,7 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: DATABASE_URL
-        sync: false # jdbc:postgresql://<neon-host>/<db>?sslmode=require
+        sync: false # Paste Neon/Render postgresql://... URI directly, or jdbc:postgresql://<host>/<db>?sslmode=require
       - key: POSTGRES_USER
         sync: false
       - key: POSTGRES_PASSWORD
