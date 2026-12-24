@@ -1,0 +1,207 @@
+<template>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Budgets</h1>
+        <p class="text-sm text-slate-500">
+          Track spending against limits in your base currency with automatic 80% and 100% alerts.
+        </p>
+      </div>
+      <UButton color="primary" @click="showCreate = !showCreate">
+        {{ showCreate ? 'Close Form' : '+ Create Budget' }}
+      </UButton>
+    </div>
+
+    <div v-if="errorMsg" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+      {{ errorMsg }}
+    </div>
+
+    <!-- Create Budget Form -->
+    <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
+      <h2 class="font-semibold text-slate-900">New Spending Budget</h2>
+      <form class="space-y-4" @submit.prevent="createBudget">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <UFormField label="Budget Name" required>
+            <UInput v-model="form.name" placeholder="e.g. December Monthly Budget" class="w-full" required />
+          </UFormField>
+          <UFormField label="Period" required>
+            <USelect v-model="form.periodType" :items="['MONTHLY', 'WEEKLY', 'YEARLY', 'CUSTOM']" class="w-full" />
+          </UFormField>
+          <UFormField label="Start Date" required>
+            <UInput v-model="form.startDate" type="date" class="w-full" required />
+          </UFormField>
+          <UFormField label="End Date" required>
+            <UInput v-model="form.endDate" type="date" class="w-full" required />
+          </UFormField>
+          <UFormField label="Total Budget Limit" required>
+            <UInput v-model="form.totalAmount" type="number" step="0.01" min="0.01" placeholder="1500.00" class="w-full" required />
+          </UFormField>
+        </div>
+
+        <div class="space-y-2 border-t border-slate-100 pt-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Optional Category Limits</span>
+            <UButton size="xs" color="neutral" variant="outline" type="button" @click="addAllocationRow">+ Add Category</UButton>
+          </div>
+          <div v-for="(row, idx) in form.allocations" :key="idx" class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+            <select v-model="row.categoryId" class="flex-1 h-10 sm:h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
+              <option value="" disabled>Select expense category</option>
+              <option v-for="c in expenseCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+            <div class="flex items-center gap-2">
+              <UInput v-model="row.allocatedAmount" type="number" step="0.01" min="0.01" placeholder="Limit" class="flex-1 sm:w-36" required />
+              <UButton size="xs" color="error" variant="ghost" type="button" @click="form.allocations.splice(idx, 1)">Remove</UButton>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex justify-end gap-2">
+          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">Cancel</UButton>
+          <UButton type="submit" color="primary" :loading="saving">Create Budget</UButton>
+        </div>
+      </form>
+    </div>
+
+    <!-- Budgets List -->
+    <div v-if="budgets.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+      No active budgets yet. Click <strong>+ Create Budget</strong> to set your monthly spending limits.
+    </div>
+
+    <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div v-for="b in budgets" :key="b.id" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="font-semibold text-slate-900">{{ b.name }}</div>
+            <div class="text-xs text-slate-500">{{ b.periodType }} · {{ b.startDate }} to {{ b.endDate }}</div>
+          </div>
+          <div class="flex items-center gap-2">
+            <UBadge
+              variant="subtle"
+              :color="Number(b.usagePercent) >= 100 ? 'error' : Number(b.usagePercent) >= 80 ? 'warning' : 'success'"
+            >
+              {{ b.usagePercent }}%
+            </UBadge>
+            <UButton size="xs" color="neutral" variant="ghost" @click="archiveBudget(b.id)">Archive</UButton>
+          </div>
+        </div>
+
+        <div class="space-y-1.5">
+          <div class="flex justify-between text-sm">
+            <span class="font-medium text-slate-700">{{ b.currencySymbol }}{{ b.totalSpent }} spent</span>
+            <span class="text-slate-500">of {{ b.currencySymbol }}{{ b.totalAmount }} ({{ b.currencySymbol }}{{ b.remainingAmount }} left)</span>
+          </div>
+          <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
+            <div
+              class="h-full rounded-full transition-all"
+              :class="Number(b.usagePercent) >= 100 ? 'bg-rose-500' : Number(b.usagePercent) >= 80 ? 'bg-amber-500' : 'bg-emerald-600'"
+              :style="{ width: `${Math.min(100, Number(b.usagePercent))}%` }"
+            />
+          </div>
+        </div>
+
+        <div v-if="b.categories.length > 0" class="space-y-2.5 pt-2 border-t border-slate-100">
+          <div v-for="cat in b.categories" :key="cat.budgetCategoryId" class="space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="flex items-center gap-1.5 font-medium text-slate-700">
+                <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: cat.categoryColor }" />
+                {{ cat.categoryName }}
+              </span>
+              <span class="text-slate-600">
+                {{ b.currencySymbol }}{{ cat.spentAmount }} / {{ b.currencySymbol }}{{ cat.allocatedAmount }} ({{ cat.usagePercent }}%)
+              </span>
+            </div>
+            <div class="h-1.5 w-full rounded-full bg-slate-100 overflow-hidden">
+              <div
+                class="h-full rounded-full"
+                :class="Number(cat.usagePercent) >= 100 ? 'bg-rose-500' : Number(cat.usagePercent) >= 80 ? 'bg-amber-500' : 'bg-emerald-500'"
+                :style="{ width: `${Math.min(100, Number(cat.usagePercent))}%` }"
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { BudgetItem, BudgetPeriodType, CategoryItem } from '~/types/finance'
+
+definePageMeta({ middleware: 'auth' })
+
+const auth = useAuthStore()
+const config = useRuntimeConfig()
+const now = new Date()
+const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)
+
+const budgets = ref<BudgetItem[]>([])
+const expenseCategories = ref<CategoryItem[]>([])
+const showCreate = ref(false)
+const saving = ref(false)
+const errorMsg = ref('')
+
+const form = reactive({
+  name: '',
+  periodType: 'MONTHLY' as BudgetPeriodType,
+  startDate: firstOfMonth,
+  endDate: lastOfMonth,
+  totalAmount: '',
+  allocations: [] as Array<{ categoryId: string; allocatedAmount: string }>,
+})
+
+function addAllocationRow() {
+  form.allocations.push({ categoryId: '', allocatedAmount: '' })
+}
+
+async function loadData() {
+  const [bList, cats] = await Promise.all([
+    $fetch<BudgetItem[]>(`${config.public.apiBase}/budgets`, { headers: auth.authHeaders(), credentials: 'include' }),
+    $fetch<CategoryItem[]>(`${config.public.apiBase}/categories?type=EXPENSE`, { headers: auth.authHeaders(), credentials: 'include' }),
+  ])
+  budgets.value = bList
+  expenseCategories.value = cats
+}
+
+async function createBudget() {
+  saving.value = true
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/budgets`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: {
+        name: form.name,
+        periodType: form.periodType,
+        startDate: form.startDate,
+        endDate: form.endDate,
+        totalAmount: Number(form.totalAmount),
+        categoryAllocations: form.allocations
+          .filter(a => a.categoryId && a.allocatedAmount)
+          .map(a => ({ categoryId: a.categoryId, allocatedAmount: Number(a.allocatedAmount) })),
+      },
+    })
+    form.name = ''
+    form.totalAmount = ''
+    form.allocations = []
+    showCreate.value = false
+    await loadData()
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to create budget.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function archiveBudget(id: string) {
+  await $fetch(`${config.public.apiBase}/budgets/${id}`, {
+    method: 'DELETE',
+    headers: auth.authHeaders(),
+    credentials: 'include',
+  })
+  await loadData()
+}
+
+onMounted(loadData)
+</script>

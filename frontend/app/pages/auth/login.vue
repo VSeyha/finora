@@ -35,6 +35,11 @@
         Create an account
       </NuxtLink>
     </p>
+    <p class="text-center text-xs text-slate-400">
+      <NuxtLink to="/loan-calculator" class="hover:text-emerald-700 hover:underline">
+        Try the free Loan Calculator →
+      </NuxtLink>
+    </p>
   </div>
 </template>
 

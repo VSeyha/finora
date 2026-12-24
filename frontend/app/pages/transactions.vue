@@ -1,0 +1,417 @@
+<template>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Transactions</h1>
+        <p class="text-sm text-slate-500">
+          Record income, expenses, and atomic multi-currency transfers with audit history.
+        </p>
+      </div>
+      <UButton color="primary" @click="showForm = !showForm">
+        {{ showForm ? 'Close Form' : '+ New Transaction' }}
+      </UButton>
+    </div>
+
+    <div v-if="errorMsg" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+      {{ errorMsg }}
+    </div>
+    <div v-if="successMsg" class="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+      {{ successMsg }}
+    </div>
+
+    <!-- Quick-Add Panel (Expense / Income / Transfer) -->
+    <div v-if="showForm" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
+      <div class="flex items-center gap-2">
+        <UButton
+          v-for="tab in (['EXPENSE', 'INCOME', 'TRANSFER'] as const)"
+          :key="tab"
+          size="sm"
+          :color="mode === tab ? 'primary' : 'neutral'"
+          :variant="mode === tab ? 'solid' : 'outline'"
+          @click="mode = tab"
+        >
+          {{ tab === 'EXPENSE' ? 'Expense' : tab === 'INCOME' ? 'Income' : 'Transfer' }}
+        </UButton>
+      </div>
+
+      <!-- Income / Expense Form -->
+      <form v-if="mode !== 'TRANSFER'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitTransaction">
+        <UFormField label="Account" required>
+          <select v-model="txForm.accountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
+            <option value="" disabled>Select account</option>
+            <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
+              {{ a.name }} ({{ a.currencyCode }} · {{ a.currencySymbol }}{{ a.currentBalance }})
+            </option>
+          </select>
+        </UFormField>
+
+        <UFormField label="Category" required>
+          <select v-model="txForm.categoryId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
+            <option value="" disabled>Select category</option>
+            <option v-for="c in matchingCategories" :key="c.id" :value="c.id">
+              {{ c.name }}
+            </option>
+          </select>
+        </UFormField>
+
+        <UFormField label="Amount" required>
+          <UInput v-model="txForm.amount" type="number" step="0.01" min="0.01" placeholder="25.00" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Date" required>
+          <UInput v-model="txForm.transactionDate" type="date" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Description" class="sm:col-span-2">
+          <UInput v-model="txForm.description" placeholder="Optional note (e.g. Team lunch)" class="w-full" />
+        </UFormField>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="showForm = false">Cancel</UButton>
+          <UButton type="submit" color="primary" :loading="saving">
+            Record {{ mode === 'INCOME' ? 'Income' : 'Expense' }}
+          </UButton>
+        </div>
+      </form>
+
+      <!-- Atomic Transfer Form -->
+      <form v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitTransfer">
+        <UFormField label="Source Account" required>
+          <select v-model="transferForm.sourceAccountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required @change="fetchTransferRate">
+            <option value="" disabled>Select source</option>
+            <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
+              {{ a.name }} ({{ a.currencyCode }} · {{ a.currencySymbol }}{{ a.currentBalance }})
+            </option>
+          </select>
+        </UFormField>
+
+        <UFormField label="Destination Account" required>
+          <select v-model="transferForm.destinationAccountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required @change="fetchTransferRate">
+            <option value="" disabled>Select destination</option>
+            <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
+              {{ a.name }} ({{ a.currencyCode }})
+            </option>
+          </select>
+        </UFormField>
+
+        <UFormField label="Amount" required>
+          <UInput v-model="transferForm.amount" type="number" step="0.01" min="0.01" placeholder="100.00" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Transfer Date" required>
+          <UInput v-model="transferForm.transferDate" type="date" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Exchange Rate (auto if cross-currency)">
+          <UInput v-model="transferForm.exchangeRate" type="number" step="0.000001" placeholder="1.00" class="w-full" />
+        </UFormField>
+
+        <UFormField label="Description">
+          <UInput v-model="transferForm.description" placeholder="e.g. Top up KHR wallet" class="w-full" />
+        </UFormField>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="showForm = false">Cancel</UButton>
+          <UButton type="submit" color="primary" :loading="saving">Execute Atomic Transfer</UButton>
+        </div>
+      </form>
+    </div>
+
+    <!-- Filters Bar -->
+    <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <UInput v-model="filters.q" placeholder="Search description..." @keyup.enter="loadTransactions(0)" />
+      <select v-model="filters.type" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadTransactions(0)">
+        <option value="">All Types</option>
+        <option value="INCOME">Income</option>
+        <option value="EXPENSE">Expense</option>
+        <option value="TRANSFER_OUT">Transfer Out</option>
+        <option value="TRANSFER_IN">Transfer In</option>
+      </select>
+      <select v-model="filters.accountId" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadTransactions(0)">
+        <option value="">All Accounts</option>
+        <option v-for="a in activeAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+      </select>
+      <UInput v-model="filters.fromDate" type="date" @change="loadTransactions(0)" />
+      <div class="flex gap-2">
+        <UInput v-model="filters.toDate" type="date" class="flex-1" @change="loadTransactions(0)" />
+        <UButton color="neutral" variant="outline" size="sm" @click="loadTransactions(0)">Filter</UButton>
+      </div>
+    </div>
+
+    <!-- Transactions List: Mobile Cards (< md) + Desktop Table (md+) -->
+    <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <!-- Mobile Card View -->
+      <div class="md:hidden divide-y divide-slate-100">
+        <div v-if="pageData.content.length === 0" class="p-8 text-center text-sm text-slate-500">
+          No transactions match your filters yet. Tap <strong>+ New Transaction</strong> to record one.
+        </div>
+        <div v-for="tx in pageData.content" :key="tx.id" class="p-4 space-y-2">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="font-semibold text-sm text-slate-900 truncate">{{ tx.description || tx.categoryName || tx.type }}</div>
+              <div class="text-xs text-slate-500 mt-0.5">{{ tx.transactionDate }} · {{ tx.accountName }}</div>
+            </div>
+            <div
+              class="font-bold text-sm whitespace-nowrap shrink-0"
+              :class="tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? 'text-emerald-700' : 'text-slate-900'"
+            >
+              {{ tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? '+' : '-' }}{{ tx.currencySymbol }}{{ tx.amount }}
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <UBadge
+                size="xs"
+                variant="subtle"
+                :color="tx.type === 'INCOME' ? 'success' : tx.type === 'EXPENSE' ? 'error' : 'neutral'"
+              >
+                {{ tx.type }}
+              </UBadge>
+              <span class="text-xs text-slate-500 truncate">{{ tx.categoryName || 'Internal Transfer' }}</span>
+            </div>
+            <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx.id)">
+              Delete
+            </UButton>
+          </div>
+        </div>
+      </div>
+
+      <!-- Desktop Table View -->
+      <div class="hidden md:block overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            <tr>
+              <th class="text-left px-4 py-3">Date</th>
+              <th class="text-left px-4 py-3">Description</th>
+              <th class="text-left px-4 py-3">Category</th>
+              <th class="text-left px-4 py-3">Account</th>
+              <th class="text-left px-4 py-3">Type</th>
+              <th class="text-right px-4 py-3">Amount</th>
+              <th class="text-right px-4 py-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            <tr v-if="pageData.content.length === 0">
+              <td colspan="7" class="px-4 py-10 text-center text-slate-500">
+                No transactions match your filters yet. Click <strong>+ New Transaction</strong> to record one.
+              </td>
+            </tr>
+            <tr v-for="tx in pageData.content" :key="tx.id" class="hover:bg-slate-50/70">
+              <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ tx.transactionDate }}</td>
+              <td class="px-4 py-3 font-medium text-slate-900">{{ tx.description || '—' }}</td>
+              <td class="px-4 py-3 text-slate-600">{{ tx.categoryName || 'Internal Transfer' }}</td>
+              <td class="px-4 py-3 text-slate-600">{{ tx.accountName }}</td>
+              <td class="px-4 py-3">
+                <UBadge
+                  size="xs"
+                  variant="subtle"
+                  :color="tx.type === 'INCOME' ? 'success' : tx.type === 'EXPENSE' ? 'error' : 'neutral'"
+                >
+                  {{ tx.type }}
+                </UBadge>
+              </td>
+              <td class="px-4 py-3 text-right font-semibold whitespace-nowrap"
+                  :class="tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? 'text-emerald-700' : 'text-slate-900'">
+                {{ tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? '+' : '-' }}{{ tx.currencySymbol }}{{ tx.amount }}
+              </td>
+              <td class="px-4 py-3 text-right whitespace-nowrap">
+                <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx.id)">
+                  Delete
+                </UButton>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Pagination -->
+      <div v-if="pageData.totalPages > 1" class="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
+        <span>Showing page {{ pageData.page + 1 }} of {{ pageData.totalPages }} ({{ pageData.totalElements }} total)</span>
+        <div class="flex gap-2">
+          <UButton size="xs" color="neutral" variant="outline" :disabled="pageData.page === 0" @click="loadTransactions(pageData.page - 1)">
+            Previous
+          </UButton>
+          <UButton size="xs" color="neutral" variant="outline" :disabled="pageData.page + 1 >= pageData.totalPages" @click="loadTransactions(pageData.page + 1)">
+            Next
+          </UButton>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { AccountItem, AccountsOverview, CategoryItem, PageResponse, TransactionItem } from '~/types/finance'
+
+definePageMeta({ middleware: 'auth' })
+
+const auth = useAuthStore()
+const config = useRuntimeConfig()
+const today = new Date().toISOString().slice(0, 10)
+
+const activeAccounts = ref<AccountItem[]>([])
+const categories = ref<CategoryItem[]>([])
+const pageData = ref<PageResponse<TransactionItem>>({
+  content: [], page: 0, size: 20, totalElements: 0, totalPages: 0,
+})
+
+const showForm = ref(false)
+const mode = ref<'EXPENSE' | 'INCOME' | 'TRANSFER'>('EXPENSE')
+const saving = ref(false)
+const errorMsg = ref('')
+const successMsg = ref('')
+
+const txForm = reactive({
+  accountId: '',
+  categoryId: '',
+  amount: '',
+  transactionDate: today,
+  description: '',
+})
+
+const transferForm = reactive({
+  sourceAccountId: '',
+  destinationAccountId: '',
+  amount: '',
+  exchangeRate: '',
+  transferDate: today,
+  description: '',
+})
+
+const filters = reactive({
+  q: '',
+  type: '',
+  accountId: '',
+  fromDate: '',
+  toDate: '',
+})
+
+const matchingCategories = computed(() =>
+  categories.value.filter(c => c.type === (mode.value === 'INCOME' ? 'INCOME' : 'EXPENSE')),
+)
+
+watch(mode, () => {
+  txForm.categoryId = ''
+})
+
+async function loadReferenceData() {
+  const [acctOverview, catList] = await Promise.all([
+    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
+    $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, { headers: auth.authHeaders(), credentials: 'include' }),
+  ])
+  activeAccounts.value = acctOverview.accounts
+  categories.value = catList
+}
+
+async function loadTransactions(page = 0) {
+  const params = new URLSearchParams({ page: String(page), size: '20' })
+  if (filters.q) params.set('q', filters.q)
+  if (filters.type) params.set('type', filters.type)
+  if (filters.accountId) params.set('accountId', filters.accountId)
+  if (filters.fromDate) params.set('fromDate', filters.fromDate)
+  if (filters.toDate) params.set('toDate', filters.toDate)
+
+  pageData.value = await $fetch<PageResponse<TransactionItem>>(
+    `${config.public.apiBase}/transactions?${params.toString()}`,
+    { headers: auth.authHeaders(), credentials: 'include' },
+  )
+}
+
+async function fetchTransferRate() {
+  const src = activeAccounts.value.find(a => a.id === transferForm.sourceAccountId)
+  const dst = activeAccounts.value.find(a => a.id === transferForm.destinationAccountId)
+  if (!src || !dst) return
+  if (src.currencyCode === dst.currencyCode) {
+    transferForm.exchangeRate = '1'
+    return
+  }
+  try {
+    const res = await $fetch<{ rate: string }>(
+      `${config.public.apiBase}/currencies/rates?from=${src.currencyCode}&to=${dst.currencyCode}`,
+    )
+    transferForm.exchangeRate = res.rate
+  } catch {
+    // user can enter manually
+  }
+}
+
+async function submitTransaction() {
+  saving.value = true
+  errorMsg.value = ''
+  successMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/transactions`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: {
+        type: mode.value,
+        accountId: txForm.accountId,
+        categoryId: txForm.categoryId,
+        amount: Number(txForm.amount),
+        transactionDate: txForm.transactionDate,
+        description: txForm.description || null,
+      },
+    })
+    txForm.amount = ''
+    txForm.description = ''
+    showForm.value = false
+    successMsg.value = `${mode.value === 'INCOME' ? 'Income' : 'Expense'} recorded and balance updated.`
+    await Promise.all([loadReferenceData(), loadTransactions(0)])
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to record transaction.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function submitTransfer() {
+  saving.value = true
+  errorMsg.value = ''
+  successMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/transfers`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: {
+        sourceAccountId: transferForm.sourceAccountId,
+        destinationAccountId: transferForm.destinationAccountId,
+        amount: Number(transferForm.amount),
+        exchangeRate: transferForm.exchangeRate ? Number(transferForm.exchangeRate) : null,
+        transferDate: transferForm.transferDate,
+        description: transferForm.description || null,
+      },
+    })
+    transferForm.amount = ''
+    transferForm.description = ''
+    showForm.value = false
+    successMsg.value = 'Transfer completed atomically across both accounts.'
+    await Promise.all([loadReferenceData(), loadTransactions(0)])
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Transfer failed.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteTx(id: string) {
+  errorMsg.value = ''
+  successMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/transactions/${id}`, {
+      method: 'DELETE',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    successMsg.value = 'Transaction deleted and account balance reversed.'
+    await Promise.all([loadReferenceData(), loadTransactions(pageData.value.page)])
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to delete transaction.'
+  }
+}
+
+onMounted(async () => {
+  await Promise.all([loadReferenceData(), loadTransactions(0)])
+})
+</script>

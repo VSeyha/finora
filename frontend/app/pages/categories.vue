@@ -1,0 +1,164 @@
+<template>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Categories</h1>
+        <p class="text-sm text-slate-500">
+          Predefined and custom categories for accurate income and expense classification.
+        </p>
+      </div>
+      <UButton color="primary" @click="showCreate = !showCreate">
+        {{ showCreate ? 'Close Form' : '+ Custom Category' }}
+      </UButton>
+    </div>
+
+    <div v-if="errorMsg" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+      {{ errorMsg }}
+    </div>
+
+    <!-- Create Custom Category -->
+    <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
+      <h2 class="font-semibold text-slate-900">New Custom Category</h2>
+      <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" @submit.prevent="createCategory">
+        <UFormField label="Category Name" required>
+          <UInput v-model="form.name" placeholder="e.g. Coffee & Tea" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Type" required>
+          <USelect v-model="form.type" :items="['EXPENSE', 'INCOME']" class="w-full" />
+        </UFormField>
+
+        <UFormField label="Icon Name" required>
+          <UInput v-model="form.icon" placeholder="tag" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Color" required>
+          <div class="flex items-center gap-2">
+            <input v-model="form.color" type="color" class="h-9 w-12 rounded border border-slate-200 cursor-pointer">
+            <UInput v-model="form.color" class="w-full" required />
+          </div>
+        </UFormField>
+
+        <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
+          <UButton color="neutral" variant="ghost" @click="showCreate = false">Cancel</UButton>
+          <UButton type="submit" color="primary" :loading="saving">Save Category</UButton>
+        </div>
+      </form>
+    </div>
+
+    <!-- Type Filter Tabs -->
+    <div class="flex items-center gap-2">
+      <UButton
+        :color="activeTab === 'EXPENSE' ? 'primary' : 'neutral'"
+        :variant="activeTab === 'EXPENSE' ? 'solid' : 'outline'"
+        size="sm"
+        @click="activeTab = 'EXPENSE'"
+      >
+        Expense Categories ({{ expenseCategories.length }})
+      </UButton>
+      <UButton
+        :color="activeTab === 'INCOME' ? 'primary' : 'neutral'"
+        :variant="activeTab === 'INCOME' ? 'solid' : 'outline'"
+        size="sm"
+        @click="activeTab = 'INCOME'"
+      >
+        Income Categories ({{ incomeCategories.length }})
+      </UButton>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+      <div
+        v-for="cat in displayedCategories"
+        :key="cat.id"
+        class="bg-white border border-slate-200 rounded-xl p-4 flex items-center justify-between gap-3 shadow-xs"
+      >
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="w-3.5 h-3.5 rounded-full shrink-0" :style="{ backgroundColor: cat.color }" />
+          <div class="min-w-0">
+            <div class="font-semibold text-sm text-slate-900 truncate">{{ cat.name }}</div>
+            <div class="text-xs text-slate-500">
+              {{ cat.defaultCategory ? 'Default' : 'Custom' }} · {{ cat.icon }}
+            </div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1">
+          <UButton size="xs" color="neutral" variant="ghost" @click="archiveCategory(cat.id)">
+            Archive
+          </UButton>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { CategoryItem, CategoryType } from '~/types/finance'
+
+definePageMeta({ middleware: 'auth' })
+
+const auth = useAuthStore()
+const config = useRuntimeConfig()
+
+const categories = ref<CategoryItem[]>([])
+const activeTab = ref<CategoryType>('EXPENSE')
+const showCreate = ref(false)
+const saving = ref(false)
+const errorMsg = ref('')
+
+const form = reactive({
+  name: '',
+  type: 'EXPENSE' as CategoryType,
+  icon: 'tag',
+  color: '#059669',
+})
+
+const expenseCategories = computed(() => categories.value.filter(c => c.type === 'EXPENSE'))
+const incomeCategories = computed(() => categories.value.filter(c => c.type === 'INCOME'))
+const displayedCategories = computed(() =>
+  activeTab.value === 'EXPENSE' ? expenseCategories.value : incomeCategories.value,
+)
+
+async function loadCategories() {
+  errorMsg.value = ''
+  try {
+    categories.value = await $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, {
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to load categories.'
+  }
+}
+
+async function createCategory() {
+  saving.value = true
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/categories`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: { ...form },
+    })
+    form.name = ''
+    showCreate.value = false
+    activeTab.value = form.type
+    await loadCategories()
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to create category.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function archiveCategory(id: string) {
+  await $fetch(`${config.public.apiBase}/categories/${id}/archive`, {
+    method: 'POST',
+    headers: auth.authHeaders(),
+    credentials: 'include',
+  })
+  await loadCategories()
+}
+
+onMounted(loadCategories)
+</script>

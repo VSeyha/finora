@@ -41,6 +41,18 @@
         </div>
       </form>
     </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="font-semibold text-slate-900">Export Personal Data</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          Download a complete JSON copy of your profile, accounts, categories, transactions, budgets, savings goals, and recurring rules.
+        </p>
+      </div>
+      <UButton color="neutral" variant="outline" :loading="exporting" @click="exportPersonalData">
+        Download JSON Export
+      </UButton>
+    </div>
   </div>
 </template>
 
@@ -48,7 +60,9 @@
 definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
+const config = useRuntimeConfig()
 const saving = ref(false)
+const exporting = ref(false)
 const savedMsg = ref('')
 
 const prefs = reactive({
@@ -78,6 +92,25 @@ async function savePreferences() {
     savedMsg.value = 'Financial preferences updated.'
   } finally {
     saving.value = false
+  }
+}
+
+async function exportPersonalData() {
+  exporting.value = true
+  try {
+    const blob = await $fetch<Blob>(`${config.public.apiBase}/users/me/export`, {
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      responseType: 'blob',
+    })
+    const href = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = href
+    a.download = 'finora-personal-data-export.json'
+    a.click()
+    URL.revokeObjectURL(href)
+  } finally {
+    exporting.value = false
   }
 }
 </script>

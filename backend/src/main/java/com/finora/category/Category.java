@@ -64,11 +64,20 @@ public class Category {
     }
 
     public UUID getId() { return id; }
+    public void setId(UUID id) { this.id = id; }
     public UUID getUserId() { return userId; }
+    public void setUserId(UUID userId) { this.userId = userId; }
     public String getName() { return name; }
+    public void setName(String name) { this.name = name; }
     public CategoryType getType() { return type; }
+    public void setType(CategoryType type) { this.type = type; }
     public String getIcon() { return icon; }
+    public void setIcon(String icon) { this.icon = icon; }
     public String getColor() { return color; }
+    public void setColor(String color) { this.color = color; }
     public boolean isDefaultCategory() { return defaultCategory; }
+    public void setDefaultCategory(boolean defaultCategory) { this.defaultCategory = defaultCategory; }
     public boolean isArchived() { return archived; }
+    public void setArchived(boolean archived) { this.archived = archived; }
+    public Instant getCreatedAt() { return createdAt; }
 }

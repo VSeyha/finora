@@ -1,0 +1,260 @@
+<template>
+  <div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Financial Accounts</h1>
+        <p class="text-sm text-slate-500">
+          Manage your Cash, Bank, E-Wallet assets and Credit Card liabilities across currencies.
+        </p>
+      </div>
+      <div class="flex items-center gap-3">
+        <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
+          <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAccounts">
+          Show archived
+        </label>
+        <UButton color="primary" @click="showCreate = !showCreate">
+          {{ showCreate ? 'Close Form' : '+ New Account' }}
+        </UButton>
+      </div>
+    </div>
+
+    <div v-if="errorMsg" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
+      {{ errorMsg }}
+    </div>
+
+    <!-- Summary Strip -->
+    <div v-if="overview" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
+        <span class="text-sm font-medium text-slate-500">Net Worth ({{ overview.baseCurrencyCode }})</span>
+        <div class="text-2xl font-bold text-slate-900">
+          {{ overview.baseCurrencySymbol }}{{ overview.netWorth }}
+        </div>
+        <p class="text-xs text-slate-500">Total Assets minus Credit Card Debt</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
+        <span class="text-sm font-medium text-slate-500">Total Assets</span>
+        <div class="text-2xl font-bold text-emerald-700">
+          {{ overview.baseCurrencySymbol }}{{ overview.totalAssets }}
+        </div>
+        <p class="text-xs text-slate-500">{{ assetAccounts.length }} active asset account(s)</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
+        <span class="text-sm font-medium text-slate-500">Credit Card Liabilities</span>
+        <div class="text-2xl font-bold text-rose-600">
+          {{ overview.baseCurrencySymbol }}{{ overview.totalLiabilities }}
+        </div>
+        <p class="text-xs text-slate-500">{{ liabilityAccounts.length }} active credit card(s)</p>
+      </div>
+    </div>
+
+    <!-- Create Account Panel -->
+    <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
+      <h2 class="font-semibold text-slate-900">Create Financial Account</h2>
+      <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="createAccount">
+        <UFormField label="Account Name" required>
+          <UInput v-model="form.name" placeholder="e.g. ABA Bank Savings" class="w-full" required />
+        </UFormField>
+
+        <UFormField label="Account Type" required>
+          <USelect v-model="form.type" :items="['CASH', 'BANK', 'EWALLET', 'CREDIT_CARD']" class="w-full" />
+        </UFormField>
+
+        <UFormField label="Currency" required>
+          <USelect v-model="form.currencyCode" :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']" class="w-full" />
+        </UFormField>
+
+        <UFormField :label="form.type === 'CREDIT_CARD' ? 'Current Owed Balance' : 'Opening Balance'" required>
+          <UInput v-model="form.openingBalance" type="number" step="0.01" min="0" class="w-full" required />
+        </UFormField>
+
+        <UFormField v-if="form.type === 'CREDIT_CARD'" label="Credit Limit (optional)">
+          <UInput v-model="form.creditLimit" type="number" step="0.01" min="0" placeholder="5000.00" class="w-full" />
+        </UFormField>
+
+        <div v-else class="flex items-end pb-2">
+          <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
+            <input v-model="form.allowOverdraft" type="checkbox" class="rounded border-slate-300">
+            Allow overdraft (negative balance)
+          </label>
+        </div>
+
+        <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-2">
+          <UButton color="neutral" variant="ghost" @click="showCreate = false">Cancel</UButton>
+          <UButton type="submit" color="primary" :loading="saving">Create Account</UButton>
+        </div>
+      </form>
+    </div>
+
+    <!-- Asset Accounts -->
+    <div class="space-y-3">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Asset Accounts</h2>
+      <div v-if="assetAccounts.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-sm text-slate-500">
+        No asset accounts yet. Click <strong>+ New Account</strong> to add your Cash, Bank, or E-Wallet.
+      </div>
+      <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          v-for="acct in assetAccounts"
+          :key="acct.id"
+          class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3"
+          :class="{ 'opacity-60': acct.archived }"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-900">{{ acct.name }}</div>
+              <div class="text-xs text-slate-500">{{ acct.type }} · {{ acct.currencyCode }}</div>
+            </div>
+            <UBadge :color="acct.archived ? 'neutral' : 'success'" variant="subtle">
+              {{ acct.archived ? 'Archived' : 'Active' }}
+            </UBadge>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-slate-900">
+              {{ acct.currencySymbol }}{{ acct.currentBalance }}
+            </div>
+            <div v-if="acct.currencyCode !== acct.baseCurrencyCode" class="text-xs text-slate-500">
+              ≈ {{ overview?.baseCurrencySymbol }}{{ acct.currentBalanceInBase }} {{ acct.baseCurrencyCode }}
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct.id)">
+              Archive
+            </UButton>
+            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct.id)">
+              Delete
+            </UButton>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Credit Card Liabilities -->
+    <div v-if="liabilityAccounts.length > 0" class="space-y-3">
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-rose-600">Credit Card Liabilities</h2>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div
+          v-for="acct in liabilityAccounts"
+          :key="acct.id"
+          class="bg-white border border-rose-200 rounded-xl p-5 shadow-xs space-y-3"
+          :class="{ 'opacity-60': acct.archived }"
+        >
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <div class="font-semibold text-slate-900">{{ acct.name }}</div>
+              <div class="text-xs text-slate-500">CREDIT CARD · {{ acct.currencyCode }}</div>
+            </div>
+            <UBadge color="error" variant="subtle">Liability</UBadge>
+          </div>
+          <div>
+            <div class="text-2xl font-bold text-rose-600">
+              {{ acct.currencySymbol }}{{ acct.currentBalance }} owed
+            </div>
+            <div v-if="acct.creditLimit" class="text-xs text-slate-500">
+              Credit limit: {{ acct.currencySymbol }}{{ acct.creditLimit }}
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct.id)">
+              Archive
+            </UButton>
+            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct.id)">
+              Delete
+            </UButton>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import type { AccountType, AccountsOverview } from '~/types/finance'
+
+definePageMeta({ middleware: 'auth' })
+
+const auth = useAuthStore()
+const config = useRuntimeConfig()
+
+const overview = ref<AccountsOverview | null>(null)
+const includeArchived = ref(false)
+const showCreate = ref(false)
+const saving = ref(false)
+const errorMsg = ref('')
+
+const form = reactive({
+  name: '',
+  type: 'BANK' as AccountType,
+  currencyCode: auth.user?.baseCurrencyCode || 'USD',
+  openingBalance: '0.00',
+  allowOverdraft: false,
+  creditLimit: '',
+})
+
+const assetAccounts = computed(() => (overview.value?.accounts || []).filter(a => !a.liability))
+const liabilityAccounts = computed(() => (overview.value?.accounts || []).filter(a => a.liability))
+
+async function loadAccounts() {
+  errorMsg.value = ''
+  try {
+    overview.value = await $fetch<AccountsOverview>(
+      `${config.public.apiBase}/accounts?includeArchived=${includeArchived.value}`,
+      { headers: auth.authHeaders(), credentials: 'include' },
+    )
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to load accounts.'
+  }
+}
+
+async function createAccount() {
+  saving.value = true
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/accounts`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: {
+        name: form.name,
+        type: form.type,
+        currencyCode: form.currencyCode,
+        openingBalance: Number(form.openingBalance),
+        allowOverdraft: form.allowOverdraft,
+        creditLimit: form.type === 'CREDIT_CARD' && form.creditLimit ? Number(form.creditLimit) : null,
+      },
+    })
+    form.name = ''
+    form.openingBalance = '0.00'
+    form.creditLimit = ''
+    showCreate.value = false
+    await loadAccounts()
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Failed to create account.'
+  } finally {
+    saving.value = false
+  }
+}
+
+async function archiveAccount(id: string) {
+  await $fetch(`${config.public.apiBase}/accounts/${id}/archive`, {
+    method: 'POST',
+    headers: auth.authHeaders(),
+    credentials: 'include',
+  })
+  await loadAccounts()
+}
+
+async function deleteAccount(id: string) {
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/accounts/${id}`, {
+      method: 'DELETE',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    await loadAccounts()
+  } catch (err: any) {
+    errorMsg.value = err?.data?.detail || 'Could not delete account.'
+  }
+}
+
+onMounted(loadAccounts)
+</script>

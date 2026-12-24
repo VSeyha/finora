@@ -17,10 +17,7 @@ CREATE TABLE currencies (
 
 INSERT INTO currencies (code, name, symbol, minor_unit_digits) VALUES
     ('USD', 'US Dollar',      '$',  2),
-    ('KHR', 'Cambodian Riel', '៛',  2),
-    ('THB', 'Thai Baht',      '฿',  2),
-    ('EUR', 'Euro',           '€',  2),
-    ('JPY', 'Japanese Yen',   '¥',  0);
+    ('KHR', 'Cambodian Riel', '៛',  2);
 
 CREATE TABLE exchange_rates (
     id                  UUID PRIMARY KEY DEFAULT gen_random_uuid(),
