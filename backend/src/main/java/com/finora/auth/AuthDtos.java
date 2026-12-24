@@ -71,6 +71,7 @@ public final class AuthDtos {
             UUID id,
             String fullName,
             String email,
+            String role,
             String baseCurrencyCode,
             String timezone,
             String preferredLanguage

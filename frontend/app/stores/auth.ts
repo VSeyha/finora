@@ -96,6 +96,7 @@ export const useAuthStore = defineStore('auth', () => {
       id: res.id,
       fullName: res.fullName,
       email: res.email,
+      role: res.role,
       baseCurrencyCode: res.baseCurrencyCode,
       timezone: res.timezone,
       preferredLanguage: res.preferredLanguage,

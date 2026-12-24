@@ -2,18 +2,18 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Financial Accounts</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.accounts.title }}</h1>
         <p class="text-sm text-slate-500">
-          Manage your Cash, Bank, E-Wallet assets and Credit Card liabilities across currencies.
+          {{ t.accounts.subtitle }}
         </p>
       </div>
       <div class="flex items-center gap-3">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
           <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAccounts">
-          Show archived
+          {{ t.accounts.showArchived }}
         </label>
         <UButton color="primary" @click="showCreate = !showCreate">
-          {{ showCreate ? 'Close Form' : '+ New Account' }}
+          {{ showCreate ? t.accounts.closeForm : t.accounts.newAccount }}
         </UButton>
       </div>
     </div>
@@ -173,6 +173,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 
 const overview = ref<AccountsOverview | null>(null)
 const includeArchived = ref(false)

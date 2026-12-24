@@ -201,7 +201,7 @@ public class AuthService {
     }
 
     private SessionResult issueSession(User user) {
-        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail());
+        String accessToken = jwtService.generateAccessToken(user.getId(), user.getEmail(), user.getRole());
         String rawRefreshToken = generateOpaqueToken();
 
         RefreshToken refreshToken = new RefreshToken();
@@ -214,6 +214,7 @@ public class AuthService {
                 user.getId(),
                 user.getFullName(),
                 user.getEmail(),
+                user.getRole() != null ? user.getRole().name() : "USER",
                 user.getBaseCurrencyCode(),
                 user.getTimezone(),
                 user.getPreferredLanguage()

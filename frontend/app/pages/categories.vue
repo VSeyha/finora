@@ -2,13 +2,13 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Categories</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.categories.title }}</h1>
         <p class="text-sm text-slate-500">
-          Predefined and custom categories for accurate income and expense classification.
+          {{ t.categories.subtitle }}
         </p>
       </div>
       <UButton color="primary" @click="showCreate = !showCreate">
-        {{ showCreate ? 'Close Form' : '+ Custom Category' }}
+        {{ showCreate ? t.categories.closeForm : t.categories.newCategory }}
       </UButton>
     </div>
 
@@ -98,6 +98,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 
 const categories = ref<CategoryItem[]>([])
 const activeTab = ref<CategoryType>('EXPENSE')

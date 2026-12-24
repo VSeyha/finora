@@ -1,6 +1,7 @@
 package com.finora.common.security;
 
 import com.finora.common.config.FinoraSecurityProperties;
+import com.finora.user.UserRole;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -29,12 +30,18 @@ public class JwtService {
     }
 
     public String generateAccessToken(UUID userId, String email) {
+        return generateAccessToken(userId, email, UserRole.USER);
+    }
+
+    public String generateAccessToken(UUID userId, String email, UserRole role) {
         Instant now = Instant.now();
         Instant expiry = now.plusMillis(properties.getAccessTokenExpirationMs());
+        UserRole effectiveRole = role != null ? role : UserRole.USER;
 
         return Jwts.builder()
                 .subject(userId.toString())
                 .claim("email", email)
+                .claim("role", effectiveRole.name())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiry))
                 .signWith(signingKey())
@@ -50,7 +57,9 @@ public class JwtService {
                     .getPayload();
             UUID userId = UUID.fromString(claims.getSubject());
             String email = claims.get("email", String.class);
-            return Optional.of(new AuthenticatedUser(userId, email));
+            String rawRole = claims.get("role", String.class);
+            UserRole role = (rawRole != null && !rawRole.isBlank()) ? UserRole.valueOf(rawRole) : UserRole.USER;
+            return Optional.of(new AuthenticatedUser(userId, email, role));
         } catch (JwtException | IllegalArgumentException ex) {
             return Optional.empty();
         }

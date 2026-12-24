@@ -1,8 +1,8 @@
 <template>
   <div class="space-y-5">
     <div>
-      <h2 class="text-xl font-bold text-slate-900">Create your Finora account</h2>
-      <p class="text-sm text-slate-500 mt-1">Default categories and base currency are configured automatically.</p>
+      <h2 class="text-xl font-bold text-slate-900">{{ t.auth.registerTitle }}</h2>
+      <p class="text-sm text-slate-500 mt-1">{{ t.auth.registerSub }}</p>
     </div>
 
     <div v-if="errorMsg" class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
@@ -10,15 +10,15 @@
     </div>
 
     <form class="space-y-3.5" @submit.prevent="handleRegister">
-      <UFormField label="Full name" required>
+      <UFormField :label="t.auth.fullName" required>
         <UInput v-model="form.fullName" placeholder="Seyha Vet" class="w-full" required />
       </UFormField>
 
-      <UFormField label="Email address" required>
+      <UFormField :label="t.auth.email" required>
         <UInput v-model="form.email" type="email" placeholder="you@example.com" class="w-full" required />
       </UFormField>
 
-      <UFormField label="Base reporting currency" required>
+      <UFormField :label="t.auth.baseCurrency" required>
         <USelect
           v-model="form.baseCurrencyCode"
           :items="['USD', 'KHR', 'THB', 'EUR', 'JPY']"
@@ -26,23 +26,23 @@
         />
       </UFormField>
 
-      <UFormField label="Password" hint="Min 8 chars, upper, lower & number" required>
+      <UFormField :label="t.auth.password" :hint="t.auth.passwordHint" required>
         <UInput v-model="form.password" type="password" placeholder="••••••••" class="w-full" required />
       </UFormField>
 
-      <UFormField label="Confirm password" required>
+      <UFormField :label="t.auth.confirmPassword" required>
         <UInput v-model="form.passwordConfirmation" type="password" placeholder="••••••••" class="w-full" required />
       </UFormField>
 
       <UButton type="submit" color="primary" block :loading="auth.loading">
-        Create Account
+        {{ t.auth.createAccountBtn }}
       </UButton>
     </form>
 
     <p class="text-center text-sm text-slate-500">
-      Already have an account?
+      {{ t.auth.haveAccount }}
       <NuxtLink to="/auth/login" class="font-semibold text-emerald-700 hover:underline">
-        Sign in
+        {{ t.auth.signInLink }}
       </NuxtLink>
     </p>
   </div>
@@ -52,6 +52,7 @@
 definePageMeta({ layout: 'auth' })
 
 const auth = useAuthStore()
+const { t } = useI18n()
 const errorMsg = ref('')
 const form = reactive({
   fullName: '',

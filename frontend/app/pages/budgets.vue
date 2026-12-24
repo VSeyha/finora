@@ -2,13 +2,13 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Budgets</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.budgets.title }}</h1>
         <p class="text-sm text-slate-500">
-          Track spending against limits in your base currency with automatic 80% and 100% alerts.
+          {{ t.budgets.subtitle }}
         </p>
       </div>
       <UButton color="primary" @click="showCreate = !showCreate">
-        {{ showCreate ? 'Close Form' : '+ Create Budget' }}
+        {{ showCreate ? t.budgets.closeForm : t.budgets.createBtn }}
       </UButton>
     </div>
 
@@ -131,6 +131,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 const now = new Date()
 const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)

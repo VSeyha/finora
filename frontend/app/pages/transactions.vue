@@ -2,13 +2,13 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Transactions</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.transactions.title }}</h1>
         <p class="text-sm text-slate-500">
-          Record income, expenses, and atomic multi-currency transfers with audit history.
+          {{ t.transactions.subtitle }}
         </p>
       </div>
       <UButton color="primary" @click="showForm = !showForm">
-        {{ showForm ? 'Close Form' : '+ New Transaction' }}
+        {{ showForm ? t.transactions.closeForm : t.transactions.newTx }}
       </UButton>
     </div>
 
@@ -247,6 +247,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 const today = new Date().toISOString().slice(0, 10)
 
 const activeAccounts = ref<AccountItem[]>([])

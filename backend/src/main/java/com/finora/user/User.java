@@ -43,6 +43,10 @@ public class User {
     private String numberFormat = "1,234.56";
 
     @Enumerated(EnumType.STRING)
+    @Column(name = "role", length = 20, nullable = false)
+    private UserRole role = UserRole.USER;
+
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", length = 20, nullable = false)
     private UserStatus status = UserStatus.ACTIVE;
 
@@ -96,6 +100,9 @@ public class User {
 
     public String getNumberFormat() { return numberFormat; }
     public void setNumberFormat(String numberFormat) { this.numberFormat = numberFormat; }
+
+    public UserRole getRole() { return role; }
+    public void setRole(UserRole role) { this.role = role; }
 
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }

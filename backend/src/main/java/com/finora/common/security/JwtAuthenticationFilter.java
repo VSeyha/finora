@@ -1,5 +1,6 @@
 package com.finora.common.security;
 
+import com.finora.user.UserRole;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -33,11 +34,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         if (header != null && header.startsWith("Bearer ")) {
             String token = header.substring(7).trim();
             jwtService.parseAccessToken(token).ifPresent(user -> {
-                var auth = new UsernamePasswordAuthenticationToken(
-                        user,
-                        null,
-                        List.of(new SimpleGrantedAuthority("ROLE_USER"))
-                );
+                List<SimpleGrantedAuthority> authorities = user.role() == UserRole.ADMIN
+                        ? List.of(new SimpleGrantedAuthority("ROLE_ADMIN"), new SimpleGrantedAuthority("ROLE_USER"))
+                        : List.of(new SimpleGrantedAuthority("ROLE_USER"));
+                var auth = new UsernamePasswordAuthenticationToken(user, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(auth);
             });
         }

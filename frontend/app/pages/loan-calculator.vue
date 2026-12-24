@@ -3,17 +3,17 @@
     <!-- Header -->
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Loan Calculator</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.loan.title }}</h1>
         <p class="text-sm text-slate-500">
-          Calculate down payment, monthly payment, total interest, and full amortization schedule.
+          {{ t.loan.subtitle }}
         </p>
       </div>
       <div class="flex items-center gap-2">
         <UButton color="neutral" variant="outline" size="sm" @click="exportScheduleCsv">
-          Export CSV
+          {{ t.loan.exportCsv }}
         </UButton>
         <NuxtLink v-if="auth.isAuthenticated" to="/recurring">
-          <UButton color="primary" size="sm">Schedule Payment</UButton>
+          <UButton color="primary" size="sm">{{ t.loan.schedulePayment }}</UButton>
         </NuxtLink>
       </div>
     </div>
@@ -22,37 +22,37 @@
     <div class="bg-emerald-600 text-white rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
       <div class="space-y-1">
         <div class="text-xs font-semibold uppercase tracking-wider text-emerald-100">
-          Estimated Monthly Payment
+          {{ t.loan.estMonthly }}
         </div>
         <div class="text-3xl sm:text-4xl font-bold tracking-tight">
           {{ fmt(result.monthlyPayment) }}
-          <span class="text-sm font-medium text-emerald-100">/ month</span>
+          <span class="text-sm font-medium text-emerald-100">{{ t.loan.perMonth }}</span>
         </div>
         <div class="text-xs text-emerald-100">
-          {{ interestMethod === 'REDUCING_BALANCE' ? 'Standard Reducing Balance' : 'Flat Interest Rate' }}
-          · {{ result.actualMonths }} monthly payments
-          <span v-if="result.monthsSaved > 0"> ({{ result.monthsSaved }} mo saved!)</span>
+          {{ interestMethod === 'REDUCING_BALANCE' ? t.loan.reducingBalance : t.loan.flatRate }}
+          · {{ result.actualMonths }} {{ t.loan.monthlyPayments }}
+          <span v-if="result.monthsSaved > 0"> ({{ result.monthsSaved }} {{ t.loan.moSaved }})</span>
         </div>
       </div>
 
       <div class="grid grid-cols-2 gap-3 sm:gap-5 border-t sm:border-t-0 sm:border-l border-emerald-500/60 pt-3 sm:pt-0 sm:pl-6">
         <div>
-          <div class="text-[11px] text-emerald-100">Down Payment ({{ result.downPaymentPercent }}%)</div>
+          <div class="text-[11px] text-emerald-100">{{ t.loan.downPayment }} ({{ result.downPaymentPercent }}%)</div>
           <div class="text-base sm:text-lg font-bold">{{ fmt(result.downPayment) }}</div>
         </div>
         <div>
-          <div class="text-[11px] text-emerald-100">Loan Amount</div>
+          <div class="text-[11px] text-emerald-100">{{ t.loan.loanAmount }}</div>
           <div class="text-base sm:text-lg font-bold">{{ fmt(result.loanPrincipal) }}</div>
         </div>
       </div>
     </div>
 
-    <!-- Main Calculator Grid (Inputs Left + KPIs & Charts Right) -->
+    <!-- Main Calculator Grid -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
       <!-- Calculator Controls -->
       <div class="lg:col-span-5 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Loan Parameters</h2>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.loan.parameters }}</h2>
           <select
             v-model="currencyCode"
             class="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs font-semibold text-slate-700"
@@ -63,15 +63,13 @@
           </select>
         </div>
 
-        <!-- Asset / Loan Price -->
-        <UFormField label="Total Price / Loan Amount">
+        <UFormField :label="t.loan.totalPrice">
           <UInput v-model.number="assetPrice" type="number" min="0" step="100" class="w-full" />
         </UFormField>
 
-        <!-- Down Payment (Amount or % Toggle) -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-medium text-slate-700">Down Payment</label>
+            <label class="text-xs font-medium text-slate-700">{{ t.loan.downPayment }}</label>
             <div class="inline-flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
@@ -129,17 +127,17 @@
 
         <!-- Annual Interest Rate -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <UFormField label="Annual Interest Rate (APR %)">
+          <UFormField :label="t.loan.apr">
             <UInput v-model.number="annualInterestRate" type="number" min="0" max="100" step="0.1" class="w-full" />
           </UFormField>
 
-          <UFormField label="Interest Method">
+          <UFormField :label="t.loan.interestMethod">
             <select
               v-model="interestMethod"
               class="w-full h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-800"
             >
-              <option value="REDUCING_BALANCE">Reducing Balance</option>
-              <option value="FLAT_RATE">Flat Rate</option>
+              <option value="REDUCING_BALANCE">{{ t.loan.reducingBalance }}</option>
+              <option value="FLAT_RATE">{{ t.loan.flatRate }}</option>
             </select>
           </UFormField>
         </div>
@@ -147,7 +145,7 @@
         <!-- Loan Term (Years / Months) -->
         <div class="space-y-2">
           <div class="flex items-center justify-between">
-            <label class="text-xs font-medium text-slate-700">Loan Term</label>
+            <label class="text-xs font-medium text-slate-700">{{ t.loan.loanTerm }}</label>
             <div class="inline-flex rounded-md bg-slate-100 p-0.5 text-[11px] font-semibold">
               <button
                 type="button"
@@ -155,7 +153,7 @@
                 :class="termUnit === 'YEARS' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
                 @click="switchTermUnit('YEARS')"
               >
-                Years
+                {{ t.loan.years }}
               </button>
               <button
                 type="button"
@@ -163,7 +161,7 @@
                 :class="termUnit === 'MONTHS' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
                 @click="switchTermUnit('MONTHS')"
               >
-                Months
+                {{ t.loan.months }}
               </button>
             </div>
           </div>
@@ -187,7 +185,7 @@
         </div>
 
         <!-- Optional Extra Monthly Payment -->
-        <UFormField label="Extra Monthly Payment (optional)" hint="Pays down principal faster">
+        <UFormField :label="t.loan.extraPayment" :hint="t.loan.extraHint">
           <UInput v-model.number="extraMonthlyPayment" type="number" min="0" step="25" class="w-full" />
         </UFormField>
       </div>
@@ -196,50 +194,50 @@
       <div class="lg:col-span-7 space-y-4">
         <div class="grid grid-cols-2 gap-3 sm:gap-4">
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-1">
-            <div class="text-xs font-medium text-slate-500">Total Interest</div>
+            <div class="text-xs font-medium text-slate-500">{{ t.loan.totalInterest }}</div>
             <div class="text-lg sm:text-2xl font-bold text-rose-600 truncate">{{ fmt(result.totalInterest) }}</div>
-            <div class="text-[11px] text-slate-500">Over {{ result.actualMonths }} months</div>
+            <div class="text-[11px] text-slate-500">{{ t.loan.overMonths }} {{ result.actualMonths }} {{ t.loan.monthsWord }}</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-1">
-            <div class="text-xs font-medium text-slate-500">Total Loan Repayment</div>
+            <div class="text-xs font-medium text-slate-500">{{ t.loan.totalRepayment }}</div>
             <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">{{ fmt(result.totalRepayment) }}</div>
-            <div class="text-[11px] text-slate-500">Principal + Interest</div>
+            <div class="text-[11px] text-slate-500">{{ t.loan.principalPlusInterest }}</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-1">
-            <div class="text-xs font-medium text-slate-500">Total Out-of-Pocket Cost</div>
+            <div class="text-xs font-medium text-slate-500">{{ t.loan.totalCost }}</div>
             <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">{{ fmt(result.totalCost) }}</div>
-            <div class="text-[11px] text-slate-500">Includes {{ fmt(result.downPayment) }} down</div>
+            <div class="text-[11px] text-slate-500">{{ t.loan.includesDown }} ({{ fmt(result.downPayment) }})</div>
           </div>
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-1">
-            <div class="text-xs font-medium text-slate-500">Monthly + Extra</div>
+            <div class="text-xs font-medium text-slate-500">{{ t.loan.monthlyPlusExtra }}</div>
             <div class="text-lg sm:text-2xl font-bold text-emerald-700 truncate">
               {{ fmt(result.monthlyPayment + (Number(extraMonthlyPayment) || 0)) }}
             </div>
             <div class="text-[11px] text-slate-500">
-              {{ result.monthsSaved > 0 ? `Payoff ${result.monthsSaved} mo earlier` : 'Standard schedule' }}
+              {{ result.monthsSaved > 0 ? `${result.monthsSaved} ${t.loan.payoffEarlier}` : t.loan.standardSchedule }}
             </div>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
-            <h3 class="text-sm font-semibold text-slate-900">Cost Breakdown</h3>
+            <h3 class="text-sm font-semibold text-slate-900">{{ t.loan.costBreakdown }}</h3>
             <FinanceChart :option="costDonutOption" height="220px" />
           </div>
           <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
-            <h3 class="text-sm font-semibold text-slate-900">Balance Paydown</h3>
+            <h3 class="text-sm font-semibold text-slate-900">{{ t.loan.balancePaydown }}</h3>
             <FinanceChart :option="balanceLineOption" height="220px" />
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Amortization Schedule (Mobile Cards + Desktop Table) -->
+    <!-- Amortization Schedule -->
     <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
       <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-semibold text-slate-900">Amortization Schedule</h2>
-          <p class="text-xs text-slate-500">Detailed breakdown of every payment toward principal and interest</p>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.loan.scheduleTitle }}</h2>
+          <p class="text-xs text-slate-500">{{ t.loan.scheduleSub }}</p>
         </div>
         <div class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium">
           <button
@@ -248,7 +246,7 @@
             :class="scheduleView === 'MONTHLY' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
             @click="scheduleView = 'MONTHLY'"
           >
-            Monthly ({{ result.schedule.length }})
+            {{ t.loan.monthly }} ({{ result.schedule.length }})
           </button>
           <button
             type="button"
@@ -256,7 +254,7 @@
             :class="scheduleView === 'YEARLY' ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-500'"
             @click="scheduleView = 'YEARLY'"
           >
-            Yearly ({{ yearlySchedule.length }})
+            {{ t.loan.yearly }} ({{ yearlySchedule.length }})
           </button>
         </div>
       </div>
@@ -269,10 +267,10 @@
             <span class="font-bold text-slate-900">{{ fmt(row.payment) }}</span>
           </div>
           <div class="flex items-center justify-between text-xs text-slate-500">
-            <span>Principal: <strong class="text-emerald-700">{{ fmt(row.principal) }}</strong> · Interest: <strong class="text-rose-600">{{ fmt(row.interest) }}</strong></span>
+            <span>{{ t.loan.principal }}: <strong class="text-emerald-700">{{ fmt(row.principal) }}</strong> · {{ t.loan.interest }}: <strong class="text-rose-600">{{ fmt(row.interest) }}</strong></span>
           </div>
           <div class="text-xs text-slate-500">
-            Remaining balance: <strong class="text-slate-800">{{ fmt(row.remainingBalance) }}</strong>
+            {{ t.loan.remainingBalance }}: <strong class="text-slate-800">{{ fmt(row.remainingBalance) }}</strong>
           </div>
         </div>
       </div>
@@ -282,11 +280,11 @@
         <table class="w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
-              <th class="text-left px-4 py-3">Period</th>
-              <th class="text-right px-4 py-3">Payment</th>
-              <th class="text-right px-4 py-3">Principal</th>
-              <th class="text-right px-4 py-3">Interest</th>
-              <th class="text-right px-4 py-3">Remaining Balance</th>
+              <th class="text-left px-4 py-3">{{ t.loan.period }}</th>
+              <th class="text-right px-4 py-3">{{ t.loan.payment }}</th>
+              <th class="text-right px-4 py-3">{{ t.loan.principal }}</th>
+              <th class="text-right px-4 py-3">{{ t.loan.interest }}</th>
+              <th class="text-right px-4 py-3">{{ t.loan.remainingBalance }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
@@ -314,6 +312,7 @@
 import { calculateLoan, type LoanInterestMethod } from '~/utils/loanCalculator'
 
 const auth = useAuthStore()
+const { t } = useI18n()
 
 const currencies = [
   { code: 'USD', symbol: '$', digits: 2 },
@@ -392,7 +391,7 @@ const yearlySchedule = computed(() => {
   for (let i = 0; i < result.value.schedule.length; i += 12) {
     const slice = result.value.schedule.slice(i, i + 12)
     rows.push({
-      label: `Year ${Math.floor(i / 12) + 1}`,
+      label: `${t.value.loan.yearLabel} ${Math.floor(i / 12) + 1}`,
       payment: slice.reduce((a, r) => a + r.payment, 0),
       principal: slice.reduce((a, r) => a + r.principal + r.extraPayment, 0),
       interest: slice.reduce((a, r) => a + r.interest, 0),
@@ -405,7 +404,7 @@ const yearlySchedule = computed(() => {
 const displayedRows = computed(() => {
   if (scheduleView.value === 'YEARLY') return yearlySchedule.value
   return result.value.schedule.map(r => ({
-    label: `Month ${r.month}`,
+    label: `${t.value.loan.monthLabel} ${r.month}`,
     payment: r.payment,
     principal: r.principal + r.extraPayment,
     interest: r.interest,

@@ -3,9 +3,9 @@
     <!-- Top Header matching Figma Clean Light Fintech layout -->
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Financial Overview</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.dashboard.title }}</h1>
         <p class="text-sm text-slate-500">
-          {{ summary?.currentMonth || 'Current Month' }} · All totals reported in {{ summary?.baseCurrencyCode || auth.user?.baseCurrencyCode || 'USD' }} using locked FX rates
+          {{ summary?.currentMonth || '' }} · {{ t.dashboard.subtitlePrefix }} {{ summary?.baseCurrencyCode || auth.user?.baseCurrencyCode || 'USD' }} {{ t.dashboard.subtitleSuffix }}
         </p>
       </div>
       <div class="flex items-center gap-2.5">
@@ -28,10 +28,10 @@
           </button>
         </div>
         <NuxtLink to="/reports">
-          <UButton color="neutral" variant="outline" size="sm">Reports & Export</UButton>
+          <UButton color="neutral" variant="outline" size="sm">{{ t.dashboard.reportsExport }}</UButton>
         </NuxtLink>
         <NuxtLink to="/transactions">
-          <UButton color="primary" size="sm">+ New Transaction</UButton>
+          <UButton color="primary" size="sm">{{ t.dashboard.newTransaction }}</UButton>
         </NuxtLink>
       </div>
     </div>
@@ -40,42 +40,42 @@
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">Net Worth</span>
-          <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">Live</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">{{ t.dashboard.netWorth }}</span>
+          <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">{{ t.dashboard.live }}</span>
         </div>
         <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">
           {{ sym }}{{ summary?.netWorth || '0.00' }}
         </div>
         <p class="text-[11px] sm:text-xs text-slate-500 truncate">
-          Assets {{ sym }}{{ summary?.totalAssets || '0.00' }} · Debt -{{ sym }}{{ summary?.totalLiabilities || '0.00' }}
+          {{ t.dashboard.assets }} {{ sym }}{{ summary?.totalAssets || '0.00' }} · {{ t.dashboard.debt }} -{{ sym }}{{ summary?.totalLiabilities || '0.00' }}
         </p>
       </div>
 
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">Income</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">{{ t.dashboard.income }}</span>
           <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">
             {{ Number(summary?.incomeChangePercent || 0) >= 0 ? '+' : '' }}{{ summary?.incomeChangePercent || '0.0' }}%
           </span>
         </div>
         <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">{{ sym }}{{ summary?.monthlyIncome || '0.00' }}</div>
-        <p class="text-[11px] sm:text-xs text-slate-500 truncate">vs previous month</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ t.dashboard.vsPrevMonth }}</p>
       </div>
 
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">Expenses</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">{{ t.dashboard.expenses }}</span>
           <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 shrink-0">
             {{ Number(summary?.expenseChangePercent || 0) >= 0 ? '+' : '' }}{{ summary?.expenseChangePercent || '0.0' }}%
           </span>
         </div>
         <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">{{ sym }}{{ summary?.monthlyExpenses || '0.00' }}</div>
-        <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ summary?.expenseBreakdown.length || 0 }} active categories</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ summary?.expenseBreakdown.length || 0 }} {{ t.dashboard.activeCategories }}</p>
       </div>
 
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">Cash Flow</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">{{ t.dashboard.cashFlow }}</span>
           <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 shrink-0">
             {{ summary?.savingsRatePercent || '0.0' }}%
           </span>
@@ -83,17 +83,17 @@
         <div class="text-lg sm:text-2xl font-bold truncate" :class="Number(summary?.monthlyNetCashFlow || 0) >= 0 ? 'text-emerald-700' : 'text-rose-600'">
           {{ Number(summary?.monthlyNetCashFlow || 0) >= 0 ? '+' : '' }}{{ sym }}{{ summary?.monthlyNetCashFlow || '0.00' }}
         </div>
-        <p class="text-[11px] sm:text-xs text-slate-500 truncate">Transfers excluded</p>
+        <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ t.dashboard.transfersExcluded }}</p>
       </div>
     </div>
 
-    <!-- Row 2: Analytics Charts (Income vs Expense Trend + Expense Breakdown Donut) -->
+    <!-- Row 2: Analytics Charts -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
       <div class="lg:col-span-8 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
           <div>
-            <h2 class="text-base font-semibold text-slate-900">Income vs. Expenses</h2>
-            <p class="text-xs text-slate-500">{{ trendMonths }}-month cash flow performance ({{ summary?.baseCurrencyCode || 'USD' }})</p>
+            <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.incomeVsExpenses }}</h2>
+            <p class="text-xs text-slate-500">{{ trendMonths }}M · {{ t.dashboard.cashFlowPerf }} ({{ summary?.baseCurrencyCode || 'USD' }})</p>
           </div>
         </div>
         <FinanceChart :option="barChartOption" height="250px" />
@@ -101,11 +101,11 @@
 
       <div class="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Expenses by Category</h2>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.expensesByCategory }}</h2>
           <span class="text-xs text-slate-500">{{ summary?.currentMonth }}</span>
         </div>
         <div v-if="!summary || summary.expenseBreakdown.length === 0" class="h-[250px] flex items-center justify-center text-sm text-slate-400">
-          No expenses recorded this month.
+          {{ t.dashboard.noExpensesMonth }}
         </div>
         <FinanceChart v-else :option="donutChartOption" height="250px" />
       </div>
@@ -115,11 +115,11 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Active Budgets</h2>
-          <NuxtLink to="/budgets" class="text-sm font-medium text-emerald-700 hover:underline">Manage budgets →</NuxtLink>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.activeBudgets }}</h2>
+          <NuxtLink to="/budgets" class="text-sm font-medium text-emerald-700 hover:underline">{{ t.dashboard.manageBudgets }}</NuxtLink>
         </div>
         <div v-if="!summary || summary.activeBudgets.length === 0" class="text-sm text-slate-500">
-          No budgets set yet. <NuxtLink to="/budgets" class="text-emerald-700 font-semibold hover:underline">Create a budget</NuxtLink>.
+          {{ t.dashboard.noBudgets }} <NuxtLink to="/budgets" class="text-emerald-700 font-semibold hover:underline">{{ t.dashboard.createBudget }}</NuxtLink>.
         </div>
         <div v-else class="space-y-3">
           <div v-for="b in summary.activeBudgets.slice(0, 4)" :key="b.id" class="space-y-1">
@@ -140,11 +140,11 @@
 
       <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Active Savings Goals</h2>
-          <NuxtLink to="/savings" class="text-sm font-medium text-emerald-700 hover:underline">+ Add contribution</NuxtLink>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.activeSavings }}</h2>
+          <NuxtLink to="/savings" class="text-sm font-medium text-emerald-700 hover:underline">{{ t.dashboard.addContribution }}</NuxtLink>
         </div>
         <div v-if="!summary || summary.activeSavingsGoals.length === 0" class="text-sm text-slate-500">
-          No savings goals yet. <NuxtLink to="/savings" class="text-emerald-700 font-semibold hover:underline">Create a goal</NuxtLink>.
+          {{ t.dashboard.noGoals }} <NuxtLink to="/savings" class="text-emerald-700 font-semibold hover:underline">{{ t.dashboard.createGoal }}</NuxtLink>.
         </div>
         <div v-else class="space-y-3">
           <div v-for="g in summary.activeSavingsGoals.slice(0, 3)" :key="g.id" class="space-y-1 p-3 rounded-lg bg-slate-50 border border-slate-100">
@@ -156,8 +156,8 @@
               <div class="h-full rounded-full bg-emerald-600" :style="{ width: `${Number(g.progressPercent)}%` }" />
             </div>
             <div class="flex justify-between text-[11px] text-slate-500">
-              <span>{{ g.currencySymbol }}{{ g.currentAmount }} saved</span>
-              <span>{{ g.currencySymbol }}{{ g.remainingAmount }} left of {{ g.currencySymbol }}{{ g.targetAmount }}</span>
+              <span>{{ g.currencySymbol }}{{ g.currentAmount }} {{ t.dashboard.saved }}</span>
+              <span>{{ g.currencySymbol }}{{ g.remainingAmount }} {{ t.dashboard.leftOf }} {{ g.currencySymbol }}{{ g.targetAmount }}</span>
             </div>
           </div>
         </div>
@@ -168,13 +168,13 @@
     <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
       <div class="flex items-center justify-between">
         <div>
-          <h2 class="text-base font-semibold text-slate-900">Recent Transactions</h2>
-          <p class="text-xs text-slate-500">Latest financial activity across all accounts</p>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.recentTransactions }}</h2>
+          <p class="text-xs text-slate-500">{{ t.dashboard.recentSub }}</p>
         </div>
-        <NuxtLink to="/transactions" class="text-sm font-medium text-emerald-700 hover:underline">View all transactions →</NuxtLink>
+        <NuxtLink to="/transactions" class="text-sm font-medium text-emerald-700 hover:underline">{{ t.dashboard.viewAllTransactions }}</NuxtLink>
       </div>
       <div v-if="!summary || summary.recentTransactions.length === 0" class="text-sm text-slate-500 py-4">
-        No transactions recorded yet. <NuxtLink to="/transactions" class="text-emerald-700 font-semibold hover:underline">Record your first transaction</NuxtLink>.
+        {{ t.dashboard.noTransactions }} <NuxtLink to="/transactions" class="text-emerald-700 font-semibold hover:underline">{{ t.dashboard.recordFirstTx }}</NuxtLink>.
       </div>
       <div v-else class="divide-y divide-slate-100">
         <div v-for="tx in summary.recentTransactions" :key="tx.id" class="py-2.5 flex items-center justify-between gap-3 text-sm">
@@ -199,6 +199,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 const trendMonths = ref(6)
 const summary = ref<DashboardSummary | null>(null)
 const sym = computed(() => summary.value?.baseCurrencySymbol || '$')

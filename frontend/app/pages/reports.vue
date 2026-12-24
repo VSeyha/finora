@@ -2,17 +2,17 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Financial Reports</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.reports.title }}</h1>
         <p class="text-sm text-slate-500">
-          Analyze income, expenses, and cash flow (transfers strictly excluded) and export to CSV or PDF.
+          {{ t.reports.subtitle }}
         </p>
       </div>
       <div class="flex items-center gap-2">
         <UButton color="neutral" variant="outline" size="sm" :loading="exporting" @click="downloadExport('CSV')">
-          Export CSV
+          {{ t.reports.exportCsv }}
         </UButton>
         <UButton color="primary" size="sm" :loading="exporting" @click="downloadExport('PDF')">
-          Export PDF
+          {{ t.reports.exportPdf }}
         </UButton>
       </div>
     </div>
@@ -106,6 +106,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 const now = new Date()
 const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString().slice(0, 10)
 const today = now.toISOString().slice(0, 10)

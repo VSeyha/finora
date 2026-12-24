@@ -2,36 +2,36 @@
   <div class="max-w-3xl space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Notifications</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.notifications.title }}</h1>
         <p class="text-sm text-slate-500">
-          Budget threshold warnings (80% / 100%), savings milestones, and recurring alerts.
+          {{ t.notifications.subtitle }}
         </p>
       </div>
       <div class="flex items-center gap-2">
         <UBadge v-if="pageData.unreadCount > 0" color="primary" variant="subtle">
-          {{ pageData.unreadCount }} unread
+          {{ pageData.unreadCount }} {{ t.notifications.unread }}
         </UBadge>
         <UButton size="sm" color="neutral" variant="outline" :disabled="pageData.unreadCount === 0" @click="markAllRead">
-          Mark all read
+          {{ t.notifications.markAllRead }}
         </UButton>
       </div>
     </div>
 
     <!-- Preferences Card -->
     <div v-if="prefs" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
-      <h2 class="text-sm font-semibold text-slate-900">Alert Preferences</h2>
+      <h2 class="text-sm font-semibold text-slate-900">{{ t.notifications.alertPrefs }}</h2>
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm text-slate-700">
         <label class="flex items-center gap-2 cursor-pointer">
           <input v-model="prefs.budgetAlertsEnabled" type="checkbox" class="rounded border-slate-300" @change="savePrefs">
-          Budget 80% / 100% alerts
+          {{ t.notifications.budgetAlerts }}
         </label>
         <label class="flex items-center gap-2 cursor-pointer">
           <input v-model="prefs.savingsAlertsEnabled" type="checkbox" class="rounded border-slate-300" @change="savePrefs">
-          Savings goal achievements
+          {{ t.notifications.savingsAlerts }}
         </label>
         <label class="flex items-center gap-2 cursor-pointer">
           <input v-model="prefs.recurringRemindersEnabled" type="checkbox" class="rounded border-slate-300" @change="savePrefs">
-          Recurring reminders
+          {{ t.notifications.recurringAlerts }}
         </label>
       </div>
     </div>
@@ -39,7 +39,7 @@
     <!-- Notifications List -->
     <div class="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 shadow-xs">
       <div v-if="pageData.content.length === 0" class="p-10 text-center text-sm text-slate-500">
-        You're all caught up — no notifications yet.
+        {{ t.notifications.empty }}
       </div>
       <div
         v-for="n in pageData.content"
@@ -70,6 +70,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 
 const pageData = ref<NotificationsPage>({
   content: [], unreadCount: 0, page: 0, size: 20, totalElements: 0, totalPages: 0,

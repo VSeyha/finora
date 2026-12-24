@@ -2,13 +2,13 @@
   <div class="space-y-6">
     <div class="flex flex-wrap items-center justify-between gap-4">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">Recurring Transactions</h1>
+        <h1 class="text-2xl font-bold text-slate-900">{{ t.recurring.title }}</h1>
         <p class="text-sm text-slate-500">
-          Automate salaries, rent, and bills with ShedLock scheduling, month-end anchor dates, and duplicate prevention.
+          {{ t.recurring.subtitle }}
         </p>
       </div>
       <UButton color="primary" @click="showCreate = !showCreate">
-        {{ showCreate ? 'Close Form' : '+ New Recurring Rule' }}
+        {{ showCreate ? t.recurring.closeForm : t.recurring.newRule }}
       </UButton>
     </div>
 
@@ -166,6 +166,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
+const { t } = useI18n()
 const today = new Date().toISOString().slice(0, 10)
 
 const rules = ref<RecurringRuleItem[]>([])

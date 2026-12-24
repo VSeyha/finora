@@ -1,0 +1,189 @@
+package com.finora.admin;
+
+import com.finora.auth.RefreshTokenRepository;
+import com.finora.category.DefaultCategorySeeder;
+import com.finora.common.audit.AuditService;
+import com.finora.common.currency.CurrencyRepository;
+import com.finora.common.error.FinoraException;
+import com.finora.user.User;
+import com.finora.user.UserRepository;
+import com.finora.user.UserRole;
+import com.finora.user.UserStatus;
+import jakarta.persistence.criteria.Predicate;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class AdminUserService {
+
+    private final UserRepository userRepository;
+    private final CurrencyRepository currencyRepository;
+    private final RefreshTokenRepository refreshTokenRepository;
+    private final DefaultCategorySeeder defaultCategorySeeder;
+    private final PasswordEncoder passwordEncoder;
+    private final AuditService auditService;
+
+    public AdminUserService(
+            UserRepository userRepository,
+            CurrencyRepository currencyRepository,
+            RefreshTokenRepository refreshTokenRepository,
+            DefaultCategorySeeder defaultCategorySeeder,
+            PasswordEncoder passwordEncoder,
+            AuditService auditService
+    ) {
+        this.userRepository = userRepository;
+        this.currencyRepository = currencyRepository;
+        this.refreshTokenRepository = refreshTokenRepository;
+        this.defaultCategorySeeder = defaultCategorySeeder;
+        this.passwordEncoder = passwordEncoder;
+        this.auditService = auditService;
+    }
+
+    @Transactional(readOnly = true)
+    public AdminUserDtos.AdminUsersPageResponse listUsers(
+            String q,
+            UserStatus status,
+            UserRole role,
+            int page,
+            int size
+    ) {
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), 100);
+        PageRequest pageable = PageRequest.of(safePage, safeSize, Sort.by(Sort.Order.desc("createdAt")));
+
+        Specification<User> spec = (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (role != null) {
+                predicates.add(cb.equal(root.get("role"), role));
+            }
+            if (q != null && !q.isBlank()) {
+                String pattern = "%" + q.trim().toLowerCase() + "%";
+                predicates.add(cb.or(
+                        cb.like(cb.lower(root.get("fullName")), pattern),
+                        cb.like(cb.lower(root.get("email")), pattern)
+                ));
+            }
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+
+        Page<User> result = userRepository.findAll(spec, pageable);
+        long totalUsers = userRepository.count();
+        long activeUsers = userRepository.countByStatus(UserStatus.ACTIVE);
+        long deactivatedUsers = userRepository.countByStatus(UserStatus.DEACTIVATED);
+        long adminUsers = userRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE);
+
+        return new AdminUserDtos.AdminUsersPageResponse(
+                totalUsers,
+                activeUsers,
+                deactivatedUsers,
+                adminUsers,
+                result.getContent().stream().map(AdminUserDtos.AdminUserSummary::from).toList(),
+                result.getNumber(),
+                result.getSize(),
+                result.getTotalElements(),
+                result.getTotalPages()
+        );
+    }
+
+    @Transactional
+    public AdminUserDtos.AdminUserSummary createUser(UUID adminId, AdminUserDtos.AdminCreateUserRequest request) {
+        String normalizedEmail = request.email().trim().toLowerCase();
+        if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
+            throw FinoraException.conflict("email-already-exists", "An account with this email already exists.");
+        }
+
+        String baseCurrency = (request.baseCurrencyCode() == null || request.baseCurrencyCode().isBlank())
+                ? "USD"
+                : request.baseCurrencyCode().trim().toUpperCase();
+        if (!currencyRepository.existsByCodeAndActiveTrue(baseCurrency)) {
+            throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + baseCurrency);
+        }
+
+        User user = new User();
+        user.setFullName(request.fullName().trim());
+        user.setEmail(normalizedEmail);
+        user.setPasswordHash(passwordEncoder.encode(request.password()));
+        user.setRole(request.role());
+        user.setStatus(UserStatus.ACTIVE);
+        user.setBaseCurrencyCode(baseCurrency);
+        user = userRepository.save(user);
+
+        defaultCategorySeeder.seedForUser(user.getId());
+
+        auditService.record(adminId, "USER", user.getId(), "ADMIN_CREATE_USER", null, Map.of(
+                "email", user.getEmail(),
+                "role", user.getRole().name()
+        ));
+        return AdminUserDtos.AdminUserSummary.from(user);
+    }
+
+    @Transactional
+    public AdminUserDtos.AdminUserSummary updateStatus(UUID adminId, UUID targetUserId, UserStatus newStatus) {
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> FinoraException.notFound("user-not-found", "User account not found."));
+
+        if (adminId.equals(targetUserId) && newStatus == UserStatus.DEACTIVATED) {
+            throw FinoraException.conflict("cannot-deactivate-self", "You cannot deactivate your own admin account.");
+        }
+
+        if (target.getRole() == UserRole.ADMIN
+                && target.getStatus() == UserStatus.ACTIVE
+                && newStatus == UserStatus.DEACTIVATED
+                && userRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE) <= 1) {
+            throw FinoraException.conflict("last-admin-guard", "Cannot deactivate the last active system administrator.");
+        }
+
+        UserStatus previous = target.getStatus();
+        target.setStatus(newStatus);
+        target.setDeactivatedAt(newStatus == UserStatus.DEACTIVATED ? Instant.now() : null);
+        target = userRepository.save(target);
+
+        if (newStatus == UserStatus.DEACTIVATED) {
+            refreshTokenRepository.revokeAllByUserId(targetUserId, Instant.now());
+        }
+
+        auditService.record(adminId, "USER", targetUserId, "ADMIN_UPDATE_STATUS",
+                Map.of("status", previous.name()),
+                Map.of("status", newStatus.name()));
+        return AdminUserDtos.AdminUserSummary.from(target);
+    }
+
+    @Transactional
+    public AdminUserDtos.AdminUserSummary updateRole(UUID adminId, UUID targetUserId, UserRole newRole) {
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> FinoraException.notFound("user-not-found", "User account not found."));
+
+        if (adminId.equals(targetUserId) && newRole != UserRole.ADMIN) {
+            throw FinoraException.conflict("cannot-demote-self", "You cannot remove your own ADMIN role.");
+        }
+
+        if (target.getRole() == UserRole.ADMIN
+                && newRole != UserRole.ADMIN
+                && userRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE) <= 1) {
+            throw FinoraException.conflict("last-admin-guard", "Cannot demote the last active system administrator.");
+        }
+
+        UserRole previous = target.getRole();
+        target.setRole(newRole);
+        target = userRepository.save(target);
+
+        auditService.record(adminId, "USER", targetUserId, "ADMIN_UPDATE_ROLE",
+                Map.of("role", previous.name()),
+                Map.of("role", newRole.name()));
+        return AdminUserDtos.AdminUserSummary.from(target);
+    }
+}
