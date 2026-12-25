@@ -19,13 +19,13 @@
 
     <!-- Period Controls -->
     <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:flex sm:flex-wrap sm:items-end gap-3 sm:gap-4">
-      <UFormField label="From Date" class="w-full sm:w-auto">
+      <UFormField :label="t.reports.fromDate" class="w-full sm:w-auto">
         <UInput v-model="fromDate" type="date" class="w-full" />
       </UFormField>
-      <UFormField label="To Date" class="w-full sm:w-auto">
+      <UFormField :label="t.reports.toDate" class="w-full sm:w-auto">
         <UInput v-model="toDate" type="date" class="w-full" />
       </UFormField>
-      <UButton color="primary" variant="soft" class="w-full sm:w-auto justify-center" @click="loadReports">Apply Period</UButton>
+      <UButton color="primary" variant="soft" class="w-full sm:w-auto justify-center" @click="loadReports">{{ t.reports.applyPeriod }}</UButton>
     </div>
 
     <PageSkeleton v-if="loading" variant="reports" />
@@ -34,22 +34,22 @@
     <!-- Cash Flow Summary Strip -->
     <div v-if="cashFlow" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Income</span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ t.reports.totalIncome }}</span>
         <div class="text-2xl font-bold text-emerald-700 mt-1">{{ cashFlow.baseCurrencySymbol }}{{ cashFlow.totalInflow }}</div>
       </div>
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Expenses</span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ t.reports.totalExpenses }}</span>
         <div class="text-2xl font-bold text-rose-600 mt-1">{{ cashFlow.baseCurrencySymbol }}{{ cashFlow.totalOutflow }}</div>
       </div>
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
-        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Net Cash Flow</span>
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ t.reports.netCashFlow }}</span>
         <div class="text-2xl font-bold text-slate-900 mt-1">{{ cashFlow.baseCurrencySymbol }}{{ cashFlow.netCashFlow }}</div>
       </div>
     </div>
 
     <!-- Cash Flow Chart -->
     <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
-      <h2 class="text-base font-semibold text-slate-900">Cash Flow Over Time</h2>
+      <h2 class="text-base font-semibold text-slate-900">{{ t.reports.cashFlowOverTime }}</h2>
       <FinanceChart :option="cashFlowChartOption" height="280px" />
     </div>
 
@@ -57,18 +57,18 @@
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Expenses by Category</h2>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.reports.expensesByCat }}</h2>
           <span class="text-sm font-bold text-rose-600">{{ expenseReport?.baseCurrencySymbol }}{{ expenseReport?.totalAmount || '0.00' }}</span>
         </div>
         <div v-if="!expenseReport || expenseReport.categories.length === 0" class="text-sm text-slate-500">
-          No expenses in selected period.
+          {{ t.reports.noExpensesPeriod }}
         </div>
         <div v-else class="divide-y divide-slate-100">
           <div v-for="c in expenseReport.categories" :key="c.categoryName" class="py-2.5 flex items-center justify-between text-sm">
             <span class="flex items-center gap-2 font-medium text-slate-800">
               <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: c.categoryColor }" />
               {{ c.categoryName }}
-              <span class="text-xs text-slate-400">({{ c.transactionCount }} tx)</span>
+              <span class="text-xs text-slate-400">({{ c.transactionCount }} {{ t.reports.txShort }})</span>
             </span>
             <span class="font-semibold text-slate-900">
               {{ expenseReport.baseCurrencySymbol }}{{ c.amount }} <span class="text-xs text-slate-500">({{ c.percentage }}%)</span>
@@ -79,18 +79,18 @@
 
       <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs space-y-3">
         <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">Income by Category</h2>
+          <h2 class="text-base font-semibold text-slate-900">{{ t.reports.incomeByCat }}</h2>
           <span class="text-sm font-bold text-emerald-700">{{ incomeReport?.baseCurrencySymbol }}{{ incomeReport?.totalAmount || '0.00' }}</span>
         </div>
         <div v-if="!incomeReport || incomeReport.categories.length === 0" class="text-sm text-slate-500">
-          No income in selected period.
+          {{ t.reports.noIncomePeriod }}
         </div>
         <div v-else class="divide-y divide-slate-100">
           <div v-for="c in incomeReport.categories" :key="c.categoryName" class="py-2.5 flex items-center justify-between text-sm">
             <span class="flex items-center gap-2 font-medium text-slate-800">
               <span class="w-2.5 h-2.5 rounded-full" :style="{ backgroundColor: c.categoryColor }" />
               {{ c.categoryName }}
-              <span class="text-xs text-slate-400">({{ c.transactionCount }} tx)</span>
+              <span class="text-xs text-slate-400">({{ c.transactionCount }} {{ t.reports.txShort }})</span>
             </span>
             <span class="font-semibold text-emerald-700">
               {{ incomeReport.baseCurrencySymbol }}{{ c.amount }} <span class="text-xs text-slate-500">({{ c.percentage }}%)</span>
@@ -134,9 +134,9 @@ const cashFlowChartOption = computed(() => {
     xAxis: { type: 'category', data: pts.map(p => p.label) },
     yAxis: { type: 'value', splitLine: { lineStyle: { color: '#F1F5F9' } } },
     series: [
-      { name: 'Income', type: 'bar', barMaxWidth: 20, itemStyle: { color: '#059669', borderRadius: [4, 4, 0, 0] }, data: pts.map(p => Number(p.income)) },
-      { name: 'Expenses', type: 'bar', barMaxWidth: 20, itemStyle: { color: '#E11D48', borderRadius: [4, 4, 0, 0] }, data: pts.map(p => Number(p.expenses)) },
-      { name: 'Net Cash Flow', type: 'line', smooth: true, itemStyle: { color: '#0284C7' }, data: pts.map(p => Number(p.netCashFlow)) },
+      { name: t.value.dashboard.income, type: 'bar', barMaxWidth: 20, itemStyle: { color: '#059669', borderRadius: [4, 4, 0, 0] }, data: pts.map(p => Number(p.income)) },
+      { name: t.value.dashboard.expenses, type: 'bar', barMaxWidth: 20, itemStyle: { color: '#E11D48', borderRadius: [4, 4, 0, 0] }, data: pts.map(p => Number(p.expenses)) },
+      { name: t.value.reports.netCashFlow, type: 'line', smooth: true, itemStyle: { color: '#0284C7' }, data: pts.map(p => Number(p.netCashFlow)) },
     ],
   }
 })

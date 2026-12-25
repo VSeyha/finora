@@ -183,7 +183,7 @@
         <div v-for="tx in summary.recentTransactions" :key="tx.id" class="py-2.5 flex items-center justify-between gap-3 text-sm">
           <div class="min-w-0">
             <div class="font-medium text-slate-900 truncate">{{ tx.description || tx.categoryName || tx.type }}</div>
-            <div class="text-xs text-slate-500">{{ tx.transactionDate }} · {{ tx.categoryName || 'Transfer' }} · {{ tx.accountName }}</div>
+            <div class="text-xs text-slate-500">{{ tx.transactionDate }} · {{ tx.categoryName || t.transactions.transfer }} · {{ tx.accountName }}</div>
           </div>
           <div class="font-semibold whitespace-nowrap"
                :class="tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? 'text-emerald-700' : 'text-slate-900'">
@@ -228,14 +228,14 @@ const barChartOption = computed(() => {
     },
     series: [
       {
-        name: 'Income',
+        name: t.value.dashboard.income,
         type: 'bar',
         barMaxWidth: 22,
         itemStyle: { color: '#059669', borderRadius: [5, 5, 0, 0] },
         data: pts.map(p => Number(p.income)),
       },
       {
-        name: 'Expenses',
+        name: t.value.dashboard.expenses,
         type: 'bar',
         barMaxWidth: 22,
         itemStyle: { color: '#E11D48', borderRadius: [5, 5, 0, 0] },

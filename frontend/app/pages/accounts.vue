@@ -28,71 +28,71 @@
     <!-- Summary Strip -->
     <div v-if="overview" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
-        <span class="text-sm font-medium text-slate-500">Net Worth ({{ overview.baseCurrencyCode }})</span>
+        <span class="text-sm font-medium text-slate-500">{{ t.accounts.netWorth }} ({{ overview.baseCurrencyCode }})</span>
         <div class="text-2xl font-bold text-slate-900">
           {{ overview.baseCurrencySymbol }}{{ overview.netWorth }}
         </div>
-        <p class="text-xs text-slate-500">Total Assets minus Credit Card Debt</p>
+        <p class="text-xs text-slate-500">{{ t.accounts.netWorthSub }}</p>
       </div>
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
-        <span class="text-sm font-medium text-slate-500">Total Assets</span>
+        <span class="text-sm font-medium text-slate-500">{{ t.accounts.totalAssets }}</span>
         <div class="text-2xl font-bold text-emerald-700">
           {{ overview.baseCurrencySymbol }}{{ overview.totalAssets }}
         </div>
-        <p class="text-xs text-slate-500">{{ assetAccounts.length }} active asset account(s)</p>
+        <p class="text-xs text-slate-500">{{ assetAccounts.length }} {{ t.accounts.activeAssetCount }}</p>
       </div>
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
-        <span class="text-sm font-medium text-slate-500">Credit Card Liabilities</span>
+        <span class="text-sm font-medium text-slate-500">{{ t.accounts.creditLiabilities }}</span>
         <div class="text-2xl font-bold text-rose-600">
           {{ overview.baseCurrencySymbol }}{{ overview.totalLiabilities }}
         </div>
-        <p class="text-xs text-slate-500">{{ liabilityAccounts.length }} active credit card(s)</p>
+        <p class="text-xs text-slate-500">{{ liabilityAccounts.length }} {{ t.accounts.activeCardCount }}</p>
       </div>
     </div>
 
     <!-- Create Account Panel -->
     <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
-      <h2 class="font-semibold text-slate-900">Create Financial Account</h2>
+      <h2 class="font-semibold text-slate-900">{{ t.accounts.createTitle }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="createAccount">
-        <UFormField label="Account Name" required>
+        <UFormField :label="t.accounts.accountName" required>
           <UInput v-model="form.name" placeholder="e.g. ABA Bank Savings" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Account Type" required>
+        <UFormField :label="t.accounts.accountType" required>
           <USelect v-model="form.type" :items="['CASH', 'BANK', 'EWALLET', 'CREDIT_CARD']" class="w-full" />
         </UFormField>
 
-        <UFormField label="Currency" required>
+        <UFormField :label="t.accounts.currency" required>
           <USelect v-model="form.currencyCode" :items="['USD', 'KHR']" class="w-full" />
         </UFormField>
 
-        <UFormField :label="form.type === 'CREDIT_CARD' ? 'Current Owed Balance' : 'Opening Balance'" required>
+        <UFormField :label="form.type === 'CREDIT_CARD' ? t.accounts.currentOwed : t.accounts.openingBalance" required>
           <UInput v-model="form.openingBalance" type="number" step="0.01" min="0" class="w-full" required />
         </UFormField>
 
-        <UFormField v-if="form.type === 'CREDIT_CARD'" label="Credit Limit (optional)">
+        <UFormField v-if="form.type === 'CREDIT_CARD'" :label="t.accounts.creditLimit">
           <UInput v-model="form.creditLimit" type="number" step="0.01" min="0" placeholder="5000.00" class="w-full" />
         </UFormField>
 
         <div v-else class="flex items-end pb-2">
           <label class="flex items-center gap-2 text-sm text-slate-700 cursor-pointer">
             <input v-model="form.allowOverdraft" type="checkbox" class="rounded border-slate-300">
-            Allow overdraft (negative balance)
+            {{ t.accounts.allowOverdraft }}
           </label>
         </div>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="showCreate = false">Cancel</UButton>
-          <UButton type="submit" color="primary" :loading="saving">Create Account</UButton>
+          <UButton color="neutral" variant="ghost" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton type="submit" color="primary" :loading="saving">{{ t.accounts.createBtn }}</UButton>
         </div>
       </form>
     </div>
 
     <!-- Asset Accounts -->
     <div class="space-y-3">
-      <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">Asset Accounts</h2>
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-500">{{ t.accounts.assetSection }}</h2>
       <div v-if="assetAccounts.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-8 text-center text-sm text-slate-500">
-        No asset accounts yet. Click <strong>+ New Account</strong> to add your Cash, Bank, or E-Wallet.
+        {{ t.accounts.emptyAssets }}
       </div>
       <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
@@ -111,7 +111,7 @@
               <div class="text-xs text-slate-500">{{ acct.type }} · {{ acct.currencyCode }}</div>
             </div>
             <UBadge :color="acct.archived ? 'neutral' : 'success'" variant="subtle">
-              {{ acct.archived ? 'Archived' : 'Active' }}
+              {{ acct.archived ? t.accounts.archived : t.accounts.active }}
             </UBadge>
           </div>
           <div>
@@ -131,10 +131,10 @@
                 {{ t.accounts.edit }}
               </UButton>
               <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
-                Archive
+                {{ t.accounts.archive }}
               </UButton>
               <UButton size="xs" color="error" variant="ghost" @click.stop="deleteAccount(acct)">
-                Delete
+                {{ t.accounts.delete }}
               </UButton>
             </div>
           </div>
@@ -144,7 +144,7 @@
 
     <!-- Credit Card Liabilities -->
     <div v-if="liabilityAccounts.length > 0" class="space-y-3">
-      <h2 class="text-sm font-semibold uppercase tracking-wider text-rose-600">Credit Card Liabilities</h2>
+      <h2 class="text-sm font-semibold uppercase tracking-wider text-rose-600">{{ t.accounts.creditLiabilities }}</h2>
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
         <div
           v-for="acct in liabilityAccounts"
@@ -159,16 +159,16 @@
           <div class="flex items-start justify-between gap-2">
             <div>
               <div class="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors">{{ acct.name }}</div>
-              <div class="text-xs text-slate-500">CREDIT CARD · {{ acct.currencyCode }}</div>
+              <div class="text-xs text-slate-500">{{ t.accounts.creditCardLabel }} · {{ acct.currencyCode }}</div>
             </div>
-            <UBadge color="error" variant="subtle">Liability</UBadge>
+            <UBadge color="error" variant="subtle">{{ t.accounts.liability }}</UBadge>
           </div>
           <div>
             <div class="text-2xl font-bold text-rose-600">
-              {{ acct.currencySymbol }}{{ acct.currentBalance }} owed
+              {{ acct.currencySymbol }}{{ acct.currentBalance }} {{ t.accounts.owed }}
             </div>
             <div v-if="acct.creditLimit" class="text-xs text-slate-500">
-              Credit limit: {{ acct.currencySymbol }}{{ acct.creditLimit }}
+              {{ t.accounts.creditLimitLabel }}: {{ acct.currencySymbol }}{{ acct.creditLimit }}
             </div>
           </div>
           <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
@@ -180,10 +180,10 @@
                 {{ t.accounts.edit }}
               </UButton>
               <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
-                Archive
+                {{ t.accounts.archive }}
               </UButton>
               <UButton size="xs" color="error" variant="ghost" @click.stop="deleteAccount(acct)">
-                Delete
+                {{ t.accounts.delete }}
               </UButton>
             </div>
           </div>

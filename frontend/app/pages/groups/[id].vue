@@ -108,35 +108,35 @@
         <div v-if="showExpenseForm" class="bg-white border border-emerald-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-semibold text-slate-900">
-              {{ editingExpenseId ? 'Edit Shared Expense' : t.groups.addExpenseBtn }}
+              {{ editingExpenseId ? t.groups.editExpenseTitle : t.groups.addExpenseBtn }}
             </h2>
             <UButton size="xs" color="neutral" variant="ghost" @click="closeExpenseForm">{{ t.accounts.cancel }}</UButton>
           </div>
 
           <form class="space-y-4" @submit.prevent="submitExpense">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              <UFormField label="Description" required>
+              <UFormField :label="t.transactions.description" required>
                 <UInput v-model="expenseForm.description" placeholder="e.g. Hotel room, Seafood dinner" class="w-full" required />
               </UFormField>
 
-              <UFormField :label="`Amount (${group.currencyCode})`" required>
+              <UFormField :label="`${t.transactions.amount} (${group.currencyCode})`" required>
                 <UInput v-model="expenseForm.amount" type="number" step="0.01" min="0.01" placeholder="120.00" class="w-full" required />
               </UFormField>
 
               <UFormField :label="t.groups.paidBy" required>
                 <select v-model="expenseForm.paidByMemberId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-                  <option value="" disabled>Select payer</option>
+                  <option value="" disabled>{{ t.groups.selectPayer }}</option>
                   <option v-for="m in activeMembers" :key="m.id" :value="m.id">
-                    {{ m.displayName }}{{ m.memberType === 'GUEST' ? ' (Guest)' : '' }}
+                    {{ m.displayName }}{{ m.memberType === 'GUEST' ? ` (${t.groups.guestBadge})` : '' }}
                   </option>
                 </select>
               </UFormField>
 
-              <UFormField label="Expense Date" required>
+              <UFormField :label="t.groups.expenseDate" required>
                 <UInput v-model="expenseForm.expenseDate" type="date" class="w-full" required />
               </UFormField>
 
-              <UFormField label="Category (optional)">
+              <UFormField :label="t.groups.categoryOptional">
                 <UInput v-model="expenseForm.categoryName" placeholder="e.g. Food, Hotel, Transport" class="w-full" />
               </UFormField>
 
@@ -155,7 +155,7 @@
                 <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ t.groups.participants }}</span>
                 <div class="flex items-center gap-2 text-xs">
                   <span v-if="expenseForm.splitType === 'EQUAL' && selectedParticipantCount > 0" class="text-emerald-700 font-semibold">
-                    ≈ {{ group.currencySymbol }}{{ equalPreview }} / person ({{ selectedParticipantCount }})
+                    ≈ {{ group.currencySymbol }}{{ equalPreview }} / {{ t.groups.perPerson }} ({{ selectedParticipantCount }})
                   </span>
                   <span
                     v-else-if="expenseForm.splitType === 'CUSTOM'"
@@ -197,14 +197,14 @@
               </div>
             </div>
 
-            <UFormField label="Notes (optional)">
+            <UFormField :label="t.groups.notesOptional">
               <UInput v-model="expenseForm.notes" placeholder="Optional receipt note or details" class="w-full" />
             </UFormField>
 
             <div class="flex justify-end gap-2">
               <UButton type="button" color="neutral" variant="ghost" @click="closeExpenseForm">{{ t.accounts.cancel }}</UButton>
               <UButton type="submit" color="primary" :loading="saving">
-                {{ editingExpenseId ? 'Save Changes' : 'Save Shared Expense' }}
+                {{ editingExpenseId ? t.groups.saveChangesBtn : t.groups.saveExpenseBtn }}
               </UButton>
             </div>
           </form>
@@ -212,7 +212,7 @@
 
         <!-- Expenses List -->
         <div v-if="group.expenses.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
-          No shared expenses yet. Click <strong>{{ t.groups.addExpenseBtn }}</strong> to record the first one.
+          {{ t.groups.noExpensesYet }}
         </div>
 
         <div v-else class="space-y-3">
@@ -382,52 +382,52 @@
             <UButton size="xs" color="neutral" variant="ghost" @click="showSettlementForm = false">{{ t.accounts.cancel }}</UButton>
           </div>
           <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitSettlement">
-            <UFormField label="From (Payer / Debtor)" required>
+            <UFormField :label="t.groups.fromDebtor" required>
               <select v-model="settlementForm.fromMemberId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-                <option value="" disabled>Select sender</option>
+                <option value="" disabled>{{ t.groups.selectSender }}</option>
                 <option v-for="m in group.members" :key="m.id" :value="m.id">
-                  {{ m.displayName }}{{ m.memberType === 'GUEST' ? ' (Guest)' : '' }}
+                  {{ m.displayName }}{{ m.memberType === 'GUEST' ? ` (${t.groups.guestBadge})` : '' }}
                 </option>
               </select>
             </UFormField>
 
-            <UFormField label="To (Receiver / Creditor)" required>
+            <UFormField :label="t.groups.toCreditor" required>
               <select v-model="settlementForm.toMemberId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-                <option value="" disabled>Select receiver</option>
+                <option value="" disabled>{{ t.groups.selectReceiver }}</option>
                 <option v-for="m in group.members" :key="m.id" :value="m.id">
-                  {{ m.displayName }}{{ m.memberType === 'GUEST' ? ' (Guest)' : '' }}
+                  {{ m.displayName }}{{ m.memberType === 'GUEST' ? ` (${t.groups.guestBadge})` : '' }}
                 </option>
               </select>
             </UFormField>
 
-            <UFormField :label="`Amount (${group.currencyCode})`" required>
+            <UFormField :label="`${t.transactions.amount} (${group.currencyCode})`" required>
               <UInput v-model="settlementForm.amount" type="number" step="0.01" min="0.01" class="w-full" required />
             </UFormField>
 
-            <UFormField label="Payment Date" required>
+            <UFormField :label="t.groups.paymentDate" required>
               <UInput v-model="settlementForm.paymentDate" type="date" class="w-full" required />
             </UFormField>
 
-            <UFormField label="Payment Method">
+            <UFormField :label="t.groups.paymentMethod">
               <select v-model="settlementForm.paymentMethod" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">
-                <option value="CASH">Cash</option>
-                <option value="BANK_TRANSFER">Bank Transfer</option>
-                <option value="EWALLET">E-Wallet</option>
-                <option value="OTHER">Other</option>
+                <option value="CASH">{{ t.groups.methodCash }}</option>
+                <option value="BANK_TRANSFER">{{ t.groups.methodBank }}</option>
+                <option value="EWALLET">{{ t.groups.methodEwallet }}</option>
+                <option value="OTHER">{{ t.groups.methodOther }}</option>
               </select>
             </UFormField>
 
-            <UFormField label="Reference # (optional)">
+            <UFormField :label="t.groups.referenceOptional">
               <UInput v-model="settlementForm.referenceNumber" placeholder="e.g. ABA-98123" class="w-full" />
             </UFormField>
 
-            <UFormField label="Notes (optional)" class="sm:col-span-2 lg:col-span-3">
+            <UFormField :label="t.groups.notesOptional" class="sm:col-span-2 lg:col-span-3">
               <UInput v-model="settlementForm.notes" placeholder="Optional repayment note" class="w-full" />
             </UFormField>
 
             <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
               <UButton type="button" color="neutral" variant="ghost" @click="showSettlementForm = false">{{ t.accounts.cancel }}</UButton>
-              <UButton type="submit" color="primary" :loading="saving">Record Repayment</UButton>
+              <UButton type="submit" color="primary" :loading="saving">{{ t.groups.recordRepaymentBtn }}</UButton>
             </div>
           </form>
         </div>
@@ -529,16 +529,16 @@
           <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
             <h3 class="font-semibold text-sm text-slate-900">{{ t.groups.inviteMemberTitle }}</h3>
             <form class="space-y-3" @submit.prevent="inviteMember">
-              <UFormField label="User Email" required>
+              <UFormField :label="t.groups.userEmail" required>
                 <UInput v-model="inviteForm.email" type="email" placeholder="friend@finora.app" class="w-full" required />
               </UFormField>
-              <UFormField label="Group Role">
+              <UFormField :label="t.groups.groupRole">
                 <select v-model="inviteForm.role" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">
                   <option value="MEMBER">MEMBER</option>
                   <option value="ADMIN">ADMIN</option>
                 </select>
               </UFormField>
-              <UButton type="submit" color="primary" size="sm" :loading="saving">Send Invitation</UButton>
+              <UButton type="submit" color="primary" size="sm" :loading="saving">{{ t.groups.sendInviteBtn }}</UButton>
             </form>
           </div>
 
@@ -546,25 +546,25 @@
           <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
             <h3 class="font-semibold text-sm text-slate-900">{{ t.groups.addGuestTitle }}</h3>
             <form class="space-y-3" @submit.prevent="addGuest">
-              <UFormField label="Display Name" required>
-                <UInput v-model="guestForm.displayName" placeholder="e.g. Dara (Guest)" class="w-full" required />
+              <UFormField :label="t.groups.guestDisplayName" required>
+                <UInput v-model="guestForm.displayName" placeholder="e.g. Dara" class="w-full" required />
               </UFormField>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <UFormField label="Email (optional — enables later claim)">
+                <UFormField :label="t.groups.guestEmailOptional">
                   <UInput v-model="guestForm.email" type="email" placeholder="dara@example.com" class="w-full" />
                 </UFormField>
-                <UFormField label="Phone (optional)">
+                <UFormField :label="t.groups.guestPhoneOptional">
                   <UInput v-model="guestForm.phone" placeholder="+855 ..." class="w-full" />
                 </UFormField>
               </div>
-              <UButton type="submit" color="neutral" variant="outline" size="sm" :loading="saving">+ Add Guest</UButton>
+              <UButton type="submit" color="neutral" variant="outline" size="sm" :loading="saving">{{ t.groups.addGuestBtn }}</UButton>
             </form>
           </div>
         </div>
 
         <!-- Pending Invitations in this Group -->
         <div v-if="group.invitations.length > 0" class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
-          <h3 class="font-semibold text-sm text-slate-900">Pending Invitations</h3>
+          <h3 class="font-semibold text-sm text-slate-900">{{ t.groups.pendingInvitesSection }}</h3>
           <div class="divide-y divide-slate-100">
             <div v-for="inv in group.invitations" :key="inv.id" class="py-2.5 flex items-center justify-between gap-2 text-sm">
               <div>
@@ -572,7 +572,7 @@
                 <UBadge size="xs" color="warning" variant="subtle" class="ml-2">{{ inv.role }}</UBadge>
               </div>
               <UButton v-if="isAdminOrOwner" size="xs" color="error" variant="ghost" @click="cancelInvitation(inv)">
-                Cancel
+                {{ t.groups.cancelBtn }}
               </UButton>
             </div>
           </div>

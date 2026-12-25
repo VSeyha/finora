@@ -21,60 +21,60 @@
 
     <!-- Create Recurring Rule Form -->
     <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
-      <h2 class="font-semibold text-slate-900">Configure Recurring Rule</h2>
+      <h2 class="font-semibold text-slate-900">{{ t.recurring.createTitle }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="createRule">
-        <UFormField label="Type" required>
+        <UFormField :label="t.transactions.type" required>
           <USelect v-model="form.type" :items="['EXPENSE', 'INCOME', 'TRANSFER']" class="w-full" />
         </UFormField>
 
-        <UFormField label="Frequency" required>
+        <UFormField :label="t.recurring.frequency" required>
           <USelect v-model="form.frequency" :items="['MONTHLY', 'WEEKLY', 'DAILY', 'YEARLY']" class="w-full" />
         </UFormField>
 
-        <UFormField label="Amount" required>
+        <UFormField :label="t.transactions.amount" required>
           <UInput v-model="form.amount" type="number" step="0.01" min="0.01" placeholder="500.00" class="w-full" required />
         </UFormField>
 
-        <UFormField :label="form.type === 'TRANSFER' ? 'Source Account' : 'Account'" required>
+        <UFormField :label="form.type === 'TRANSFER' ? t.transactions.sourceAccount : t.transactions.account" required>
           <select v-model="form.accountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-            <option value="" disabled>Select account</option>
+            <option value="" disabled>{{ t.transactions.selectAccount }}</option>
             <option v-for="a in activeAccounts" :key="a.id" :value="a.id">{{ a.name }} ({{ a.currencyCode }})</option>
           </select>
         </UFormField>
 
-        <UFormField v-if="form.type === 'TRANSFER'" label="Destination Account" required>
+        <UFormField v-if="form.type === 'TRANSFER'" :label="t.transactions.destAccount" required>
           <select v-model="form.destinationAccountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-            <option value="" disabled>Select destination</option>
+            <option value="" disabled>{{ t.transactions.selectDestination }}</option>
             <option v-for="a in activeAccounts" :key="a.id" :value="a.id">{{ a.name }} ({{ a.currencyCode }})</option>
           </select>
         </UFormField>
 
-        <UFormField v-else label="Category" required>
+        <UFormField v-else :label="t.transactions.category" required>
           <select v-model="form.categoryId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-            <option value="" disabled>Select category</option>
+            <option value="" disabled>{{ t.transactions.selectCategory }}</option>
             <option v-for="c in matchingCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </UFormField>
 
-        <UFormField label="Description">
-          <UInput v-model="form.description" placeholder="e.g. Monthly Rent or Salary" class="w-full" />
+        <UFormField :label="t.transactions.description">
+          <UInput v-model="form.description" :placeholder="t.recurring.descPlaceholder" class="w-full" />
         </UFormField>
 
-        <UFormField label="Start Date" required>
+        <UFormField :label="t.budgets.startDate" required>
           <UInput v-model="form.startDate" type="date" class="w-full" required />
         </UFormField>
 
-        <UFormField label="End Date (optional)">
+        <UFormField :label="t.recurring.endDateOptional">
           <UInput v-model="form.endDate" type="date" class="w-full" />
         </UFormField>
 
-        <UFormField label="Reminder (days before)">
+        <UFormField :label="t.recurring.reminderDays">
           <UInput v-model="form.reminderDaysBefore" type="number" min="0" max="30" class="w-full" />
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">Cancel</UButton>
-          <UButton type="submit" color="primary" :loading="saving">Create Rule</UButton>
+          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton type="submit" color="primary" :loading="saving">{{ t.recurring.createBtn }}</UButton>
         </div>
       </form>
     </div>
@@ -83,7 +83,7 @@
     <PageSkeleton v-if="loading" variant="list" />
 
     <div v-else-if="rules.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
-      No recurring rules configured yet. Click <strong>+ New Recurring Rule</strong> to schedule your first automated transaction.
+      {{ t.recurring.empty }}
     </div>
 
     <div v-else class="space-y-4">
@@ -101,8 +101,8 @@
               {{ r.accountName }}
               <span v-if="r.destinationAccountName">→ {{ r.destinationAccountName }}</span>
               <span v-else-if="r.categoryName">· {{ r.categoryName }}</span>
-              · Next run: <strong class="text-slate-700">{{ r.nextExecutionDate }}</strong>
-              <span v-if="r.anchorDay && r.frequency === 'MONTHLY'">(Anchor day {{ r.anchorDay }})</span>
+              · {{ t.recurring.nextRun }}: <strong class="text-slate-700">{{ r.nextExecutionDate }}</strong>
+              <span v-if="r.anchorDay && r.frequency === 'MONTHLY'">({{ t.recurring.anchorDay }} {{ r.anchorDay }})</span>
             </div>
           </div>
 
@@ -111,23 +111,23 @@
               {{ r.type === 'INCOME' ? '+' : r.type === 'EXPENSE' ? '-' : '⇄ ' }}{{ r.currencySymbol }}{{ r.amount }}
             </span>
             <UButton v-if="r.status === 'ACTIVE'" size="xs" color="primary" variant="soft" @click="runNow(r.id)">
-              Run Now
+              {{ t.recurring.runNow }}
             </UButton>
             <UButton v-if="r.status === 'ACTIVE'" size="xs" color="neutral" variant="outline" @click="pauseRule(r)">
-              Pause
+              {{ t.recurring.pause }}
             </UButton>
             <UButton v-if="r.status === 'PAUSED'" size="xs" color="primary" variant="outline" @click="resumeRule(r.id)">
-              Resume
+              {{ t.recurring.resume }}
             </UButton>
             <UButton size="xs" color="neutral" variant="ghost" @click="toggleHistory(r.id)">
-              {{ expandedRuleId === r.id ? 'Hide History' : 'History' }}
+              {{ expandedRuleId === r.id ? t.recurring.hideHistory : t.recurring.history }}
             </UButton>
           </div>
         </div>
 
         <!-- Execution History -->
         <div v-if="expandedRuleId === r.id" class="border-t border-slate-100 pt-3">
-          <div v-if="executions.length === 0" class="text-xs text-slate-500">No executions recorded yet.</div>
+          <div v-if="executions.length === 0" class="text-xs text-slate-500">{{ t.recurring.noExecutions }}</div>
           <div v-else class="space-y-2">
             <div
               v-for="ex in executions"
@@ -138,12 +138,12 @@
                 <UBadge size="xs" :color="ex.status === 'SUCCESS' ? 'success' : 'error'" variant="subtle">
                   {{ ex.status }}
                 </UBadge>
-                <span class="font-medium text-slate-800">Scheduled: {{ ex.scheduledDate }}</span>
-                <span v-if="ex.retryCount > 0" class="text-slate-500">(Retries: {{ ex.retryCount }})</span>
+                <span class="font-medium text-slate-800">{{ t.recurring.scheduled }}: {{ ex.scheduledDate }}</span>
+                <span v-if="ex.retryCount > 0" class="text-slate-500">({{ t.recurring.retries }}: {{ ex.retryCount }})</span>
                 <span v-if="ex.errorMessage" class="text-rose-600">· {{ ex.errorMessage }}</span>
               </div>
               <UButton v-if="ex.status === 'FAILED'" size="xs" color="warning" variant="soft" @click="retryExecution(r.id, ex.id)">
-                Retry
+                {{ t.recurring.retry }}
               </UButton>
             </div>
           </div>

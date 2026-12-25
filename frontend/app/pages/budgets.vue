@@ -18,46 +18,46 @@
 
     <!-- Create Budget Form -->
     <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
-      <h2 class="font-semibold text-slate-900">New Spending Budget</h2>
+      <h2 class="font-semibold text-slate-900">{{ t.budgets.newTitle }}</h2>
       <form class="space-y-4" @submit.prevent="createBudget">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <UFormField label="Budget Name" required>
+          <UFormField :label="t.budgets.budgetName" required>
             <UInput v-model="form.name" placeholder="e.g. December Monthly Budget" class="w-full" required />
           </UFormField>
-          <UFormField label="Period" required>
+          <UFormField :label="t.budgets.period" required>
             <USelect v-model="form.periodType" :items="['MONTHLY', 'WEEKLY', 'YEARLY', 'CUSTOM']" class="w-full" />
           </UFormField>
-          <UFormField label="Start Date" required>
+          <UFormField :label="t.budgets.startDate" required>
             <UInput v-model="form.startDate" type="date" class="w-full" required />
           </UFormField>
-          <UFormField label="End Date" required>
+          <UFormField :label="t.budgets.endDate" required>
             <UInput v-model="form.endDate" type="date" class="w-full" required />
           </UFormField>
-          <UFormField label="Total Budget Limit" required>
+          <UFormField :label="t.budgets.totalLimit" required>
             <UInput v-model="form.totalAmount" type="number" step="0.01" min="0.01" placeholder="1500.00" class="w-full" required />
           </UFormField>
         </div>
 
         <div class="space-y-2 border-t border-slate-100 pt-3">
           <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Optional Category Limits</span>
-            <UButton size="xs" color="neutral" variant="outline" type="button" @click="addAllocationRow">+ Add Category</UButton>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">{{ t.budgets.optionalCats }}</span>
+            <UButton size="xs" color="neutral" variant="outline" type="button" @click="addAllocationRow">{{ t.budgets.addCategory }}</UButton>
           </div>
           <div v-for="(row, idx) in form.allocations" :key="idx" class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
             <select v-model="row.categoryId" class="flex-1 h-10 sm:h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-              <option value="" disabled>Select expense category</option>
+              <option value="" disabled>{{ t.budgets.selectExpenseCat }}</option>
               <option v-for="c in expenseCategories" :key="c.id" :value="c.id">{{ c.name }}</option>
             </select>
             <div class="flex items-center gap-2">
-              <UInput v-model="row.allocatedAmount" type="number" step="0.01" min="0.01" placeholder="Limit" class="flex-1 sm:w-36" required />
-              <UButton size="xs" color="error" variant="ghost" type="button" @click="form.allocations.splice(idx, 1)">Remove</UButton>
+              <UInput v-model="row.allocatedAmount" type="number" step="0.01" min="0.01" :placeholder="t.budgets.limitPlaceholder" class="flex-1 sm:w-36" required />
+              <UButton size="xs" color="error" variant="ghost" type="button" @click="form.allocations.splice(idx, 1)">{{ t.budgets.remove }}</UButton>
             </div>
           </div>
         </div>
 
         <div class="flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">Cancel</UButton>
-          <UButton type="submit" color="primary" :loading="saving">Create Budget</UButton>
+          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton type="submit" color="primary" :loading="saving">{{ t.budgets.createBtn }}</UButton>
         </div>
       </form>
     </div>
@@ -66,7 +66,7 @@
     <PageSkeleton v-if="loading" variant="cards" />
 
     <div v-else-if="budgets.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
-      No active budgets yet. Click <strong>+ Create Budget</strong> to set your monthly spending limits.
+      {{ t.budgets.empty }}
     </div>
 
     <div v-else class="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -74,7 +74,7 @@
         <div class="flex items-start justify-between gap-2">
           <div>
             <div class="font-semibold text-slate-900">{{ b.name }}</div>
-            <div class="text-xs text-slate-500">{{ b.periodType }} · {{ b.startDate }} to {{ b.endDate }}</div>
+            <div class="text-xs text-slate-500">{{ b.periodType }} · {{ b.startDate }} {{ t.budgets.toWord }} {{ b.endDate }}</div>
           </div>
           <div class="flex items-center gap-2">
             <UBadge
@@ -83,14 +83,14 @@
             >
               {{ b.usagePercent }}%
             </UBadge>
-            <UButton size="xs" color="neutral" variant="ghost" @click="archiveBudget(b)">Archive</UButton>
+            <UButton size="xs" color="neutral" variant="ghost" @click="archiveBudget(b)">{{ t.accounts.archive }}</UButton>
           </div>
         </div>
 
         <div class="space-y-1.5">
           <div class="flex justify-between text-sm">
-            <span class="font-medium text-slate-700">{{ b.currencySymbol }}{{ b.totalSpent }} spent</span>
-            <span class="text-slate-500">of {{ b.currencySymbol }}{{ b.totalAmount }} ({{ b.currencySymbol }}{{ b.remainingAmount }} left)</span>
+            <span class="font-medium text-slate-700">{{ b.currencySymbol }}{{ b.totalSpent }} {{ t.budgets.spent }}</span>
+            <span class="text-slate-500">{{ t.budgets.ofWord }} {{ b.currencySymbol }}{{ b.totalAmount }} ({{ b.currencySymbol }}{{ b.remainingAmount }} {{ t.budgets.left }})</span>
           </div>
           <div class="h-2.5 w-full rounded-full bg-slate-100 overflow-hidden">
             <div

@@ -30,89 +30,89 @@
           :variant="mode === tab ? 'solid' : 'outline'"
           @click="mode = tab"
         >
-          {{ tab === 'EXPENSE' ? 'Expense' : tab === 'INCOME' ? 'Income' : 'Transfer' }}
+          {{ tab === 'EXPENSE' ? t.transactions.expense : tab === 'INCOME' ? t.transactions.income : t.transactions.transfer }}
         </UButton>
       </div>
 
       <!-- Income / Expense Form -->
       <form v-if="mode !== 'TRANSFER'" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitTransaction">
-        <UFormField label="Account" required>
+        <UFormField :label="t.transactions.account" required>
           <select v-model="txForm.accountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-            <option value="" disabled>Select account</option>
+            <option value="" disabled>{{ t.transactions.selectAccount }}</option>
             <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
               {{ a.name }} ({{ a.currencyCode }} · {{ a.currencySymbol }}{{ a.currentBalance }})
             </option>
           </select>
         </UFormField>
 
-        <UFormField label="Category" required>
+        <UFormField :label="t.transactions.category" required>
           <select v-model="txForm.categoryId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required>
-            <option value="" disabled>Select category</option>
+            <option value="" disabled>{{ t.transactions.selectCategory }}</option>
             <option v-for="c in matchingCategories" :key="c.id" :value="c.id">
               {{ c.name }}
             </option>
           </select>
         </UFormField>
 
-        <UFormField label="Amount" required>
+        <UFormField :label="t.transactions.amount" required>
           <UInput v-model="txForm.amount" type="number" step="0.01" min="0.01" placeholder="25.00" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Date" required>
+        <UFormField :label="t.transactions.date" required>
           <UInput v-model="txForm.transactionDate" type="date" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Description" class="sm:col-span-2">
-          <UInput v-model="txForm.description" placeholder="Optional note (e.g. Team lunch)" class="w-full" />
+        <UFormField :label="t.transactions.description" class="sm:col-span-2">
+          <UInput v-model="txForm.description" :placeholder="t.transactions.descPlaceholder" class="w-full" />
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showForm = false">Cancel</UButton>
+          <UButton color="neutral" variant="ghost" @click="showForm = false">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">
-            Record {{ mode === 'INCOME' ? 'Income' : 'Expense' }}
+            {{ mode === 'INCOME' ? t.transactions.recordIncome : t.transactions.recordExpense }}
           </UButton>
         </div>
       </form>
 
       <!-- Atomic Transfer Form -->
       <form v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitTransfer">
-        <UFormField label="Source Account" required>
+        <UFormField :label="t.transactions.sourceAccount" required>
           <select v-model="transferForm.sourceAccountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required @change="fetchTransferRate">
-            <option value="" disabled>Select source</option>
+            <option value="" disabled>{{ t.transactions.selectSource }}</option>
             <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
               {{ a.name }} ({{ a.currencyCode }} · {{ a.currencySymbol }}{{ a.currentBalance }})
             </option>
           </select>
         </UFormField>
 
-        <UFormField label="Destination Account" required>
+        <UFormField :label="t.transactions.destAccount" required>
           <select v-model="transferForm.destinationAccountId" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" required @change="fetchTransferRate">
-            <option value="" disabled>Select destination</option>
+            <option value="" disabled>{{ t.transactions.selectDestination }}</option>
             <option v-for="a in activeAccounts" :key="a.id" :value="a.id">
               {{ a.name }} ({{ a.currencyCode }})
             </option>
           </select>
         </UFormField>
 
-        <UFormField label="Amount" required>
+        <UFormField :label="t.transactions.amount" required>
           <UInput v-model="transferForm.amount" type="number" step="0.01" min="0.01" placeholder="100.00" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Transfer Date" required>
+        <UFormField :label="t.transactions.transferDate" required>
           <UInput v-model="transferForm.transferDate" type="date" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Exchange Rate (auto if cross-currency)">
+        <UFormField :label="t.transactions.exchangeRate">
           <UInput v-model="transferForm.exchangeRate" type="number" step="0.000001" placeholder="1.00" class="w-full" />
         </UFormField>
 
-        <UFormField label="Description">
-          <UInput v-model="transferForm.description" placeholder="e.g. Top up KHR wallet" class="w-full" />
+        <UFormField :label="t.transactions.description">
+          <UInput v-model="transferForm.description" :placeholder="t.transactions.transferDescPlaceholder" class="w-full" />
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showForm = false">Cancel</UButton>
-          <UButton type="submit" color="primary" :loading="saving">Execute Atomic Transfer</UButton>
+          <UButton color="neutral" variant="ghost" @click="showForm = false">{{ t.accounts.cancel }}</UButton>
+          <UButton type="submit" color="primary" :loading="saving">{{ t.transactions.executeTransfer }}</UButton>
         </div>
       </form>
     </div>
@@ -148,24 +148,24 @@
 
     <!-- Filters Bar -->
     <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-      <UInput v-model="filters.q" placeholder="Search description..." @keyup.enter="loadTransactions(0)" />
+      <UInput v-model="filters.q" :placeholder="t.transactions.searchPlaceholder" @keyup.enter="loadTransactions(0)" />
       <select v-model="filters.type" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadTransactions(0)">
-        <option value="">All Types</option>
-        <option value="INCOME">Income</option>
-        <option value="EXPENSE">Expense</option>
-        <option value="TRANSFER_OUT">Transfer Out</option>
-        <option value="TRANSFER_IN">Transfer In</option>
+        <option value="">{{ t.transactions.allTypes }}</option>
+        <option value="INCOME">{{ t.transactions.income }}</option>
+        <option value="EXPENSE">{{ t.transactions.expense }}</option>
+        <option value="TRANSFER_OUT">{{ t.transactions.transferOut }}</option>
+        <option value="TRANSFER_IN">{{ t.transactions.transferIn }}</option>
       </select>
       <select v-model="filters.accountId" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="onAccountFilterChange">
-        <option value="">All Accounts</option>
+        <option value="">{{ t.transactions.allAccounts }}</option>
         <option v-for="a in allAccounts" :key="a.id" :value="a.id">
-          {{ a.name }}{{ a.archived ? ' (Archived)' : '' }}
+          {{ a.name }}{{ a.archived ? ` (${t.accounts.archived})` : '' }}
         </option>
       </select>
       <UInput v-model="filters.fromDate" type="date" @change="loadTransactions(0)" />
       <div class="flex gap-2">
         <UInput v-model="filters.toDate" type="date" class="flex-1" @change="loadTransactions(0)" />
-        <UButton color="neutral" variant="outline" size="sm" @click="loadTransactions(0)">Filter</UButton>
+        <UButton color="neutral" variant="outline" size="sm" @click="loadTransactions(0)">{{ t.transactions.filter }}</UButton>
       </div>
     </div>
 
@@ -175,7 +175,7 @@
       <!-- Mobile Card View -->
       <div class="md:hidden divide-y divide-slate-100">
         <div v-if="pageData.content.length === 0" class="p-8 text-center text-sm text-slate-500">
-          No transactions match your filters yet. Tap <strong>+ New Transaction</strong> to record one.
+          {{ t.transactions.empty }}
         </div>
         <div v-for="tx in pageData.content" :key="tx.id" class="p-4 space-y-2">
           <div class="flex items-start justify-between gap-3">
@@ -199,10 +199,10 @@
               >
                 {{ tx.type }}
               </UBadge>
-              <span class="text-xs text-slate-500 truncate">{{ tx.categoryName || 'Internal Transfer' }}</span>
+              <span class="text-xs text-slate-500 truncate">{{ tx.categoryName || t.transactions.internalTransfer }}</span>
             </div>
             <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx)">
-              Delete
+              {{ t.transactions.delete }}
             </UButton>
           </div>
         </div>
@@ -213,25 +213,25 @@
         <table class="w-full text-sm">
           <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
             <tr>
-              <th class="text-left px-4 py-3">Date</th>
-              <th class="text-left px-4 py-3">Description</th>
-              <th class="text-left px-4 py-3">Category</th>
-              <th class="text-left px-4 py-3">Account</th>
-              <th class="text-left px-4 py-3">Type</th>
-              <th class="text-right px-4 py-3">Amount</th>
-              <th class="text-right px-4 py-3">Actions</th>
+              <th class="text-left px-4 py-3">{{ t.transactions.date }}</th>
+              <th class="text-left px-4 py-3">{{ t.transactions.description }}</th>
+              <th class="text-left px-4 py-3">{{ t.transactions.category }}</th>
+              <th class="text-left px-4 py-3">{{ t.transactions.account }}</th>
+              <th class="text-left px-4 py-3">{{ t.transactions.type }}</th>
+              <th class="text-right px-4 py-3">{{ t.transactions.amount }}</th>
+              <th class="text-right px-4 py-3">{{ t.transactions.actions }}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100">
             <tr v-if="pageData.content.length === 0">
               <td colspan="7" class="px-4 py-10 text-center text-slate-500">
-                No transactions match your filters yet. Click <strong>+ New Transaction</strong> to record one.
+                {{ t.transactions.empty }}
               </td>
             </tr>
             <tr v-for="tx in pageData.content" :key="tx.id" class="hover:bg-slate-50/70">
               <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ tx.transactionDate }}</td>
               <td class="px-4 py-3 font-medium text-slate-900">{{ tx.description || '—' }}</td>
-              <td class="px-4 py-3 text-slate-600">{{ tx.categoryName || 'Internal Transfer' }}</td>
+              <td class="px-4 py-3 text-slate-600">{{ tx.categoryName || t.transactions.internalTransfer }}</td>
               <td class="px-4 py-3 text-slate-600">{{ tx.accountName }}</td>
               <td class="px-4 py-3">
                 <UBadge
@@ -248,7 +248,7 @@
               </td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
                 <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx)">
-                  Delete
+                  {{ t.transactions.delete }}
                 </UButton>
               </td>
             </tr>
@@ -258,13 +258,13 @@
 
       <!-- Pagination -->
       <div v-if="pageData.totalPages > 1" class="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
-        <span>Showing page {{ pageData.page + 1 }} of {{ pageData.totalPages }} ({{ pageData.totalElements }} total)</span>
+        <span>{{ t.transactions.showingPage }} {{ pageData.page + 1 }} {{ t.transactions.ofWord }} {{ pageData.totalPages }} ({{ pageData.totalElements }} {{ t.transactions.totalWord }})</span>
         <div class="flex gap-2">
           <UButton size="xs" color="neutral" variant="outline" :disabled="pageData.page === 0" @click="loadTransactions(pageData.page - 1)">
-            Previous
+            {{ t.transactions.previous }}
           </UButton>
           <UButton size="xs" color="neutral" variant="outline" :disabled="pageData.page + 1 >= pageData.totalPages" @click="loadTransactions(pageData.page + 1)">
-            Next
+            {{ t.transactions.next }}
           </UButton>
         </div>
       </div>

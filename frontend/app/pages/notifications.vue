@@ -58,7 +58,7 @@
           <p class="text-xs text-slate-400">{{ new Date(n.createdAt).toLocaleString() }}</p>
         </div>
         <UButton v-if="!n.read" size="xs" color="neutral" variant="ghost" @click="markRead(n.id)">
-          Mark read
+          {{ t.notifications.markRead }}
         </UButton>
       </div>
     </div>

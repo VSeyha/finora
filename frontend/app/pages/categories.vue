@@ -18,21 +18,21 @@
 
     <!-- Create Custom Category -->
     <div v-if="showCreate" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
-      <h2 class="font-semibold text-slate-900">New Custom Category</h2>
+      <h2 class="font-semibold text-slate-900">{{ t.categories.createTitle }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" @submit.prevent="createCategory">
-        <UFormField label="Category Name" required>
+        <UFormField :label="t.categories.name" required>
           <UInput v-model="form.name" placeholder="e.g. Coffee & Tea" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Type" required>
+        <UFormField :label="t.categories.type" required>
           <USelect v-model="form.type" :items="['EXPENSE', 'INCOME']" class="w-full" />
         </UFormField>
 
-        <UFormField label="Icon Name" required>
+        <UFormField :label="t.categories.icon" required>
           <UInput v-model="form.icon" placeholder="tag" class="w-full" required />
         </UFormField>
 
-        <UFormField label="Color" required>
+        <UFormField :label="t.categories.color" required>
           <div class="flex items-center gap-2">
             <input v-model="form.color" type="color" class="h-9 w-12 rounded border border-slate-200 cursor-pointer">
             <UInput v-model="form.color" class="w-full" required />
@@ -40,8 +40,8 @@
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showCreate = false">Cancel</UButton>
-          <UButton type="submit" color="primary" :loading="saving">Save Category</UButton>
+          <UButton color="neutral" variant="ghost" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton type="submit" color="primary" :loading="saving">{{ t.categories.saveBtn }}</UButton>
         </div>
       </form>
     </div>
@@ -54,7 +54,7 @@
         size="sm"
         @click="activeTab = 'EXPENSE'"
       >
-        Expense Categories ({{ expenseCategories.length }})
+        {{ t.categories.expenseTabs }} ({{ expenseCategories.length }})
       </UButton>
       <UButton
         :color="activeTab === 'INCOME' ? 'primary' : 'neutral'"
@@ -62,7 +62,7 @@
         size="sm"
         @click="activeTab = 'INCOME'"
       >
-        Income Categories ({{ incomeCategories.length }})
+        {{ t.categories.incomeTabs }} ({{ incomeCategories.length }})
       </UButton>
     </div>
 
@@ -79,13 +79,13 @@
           <div class="min-w-0">
             <div class="font-semibold text-sm text-slate-900 truncate">{{ cat.name }}</div>
             <div class="text-xs text-slate-500">
-              {{ cat.defaultCategory ? 'Default' : 'Custom' }} · {{ cat.icon }}
+              {{ cat.defaultCategory ? t.categories.defaultLabel : t.categories.customLabel }} · {{ cat.icon }}
             </div>
           </div>
         </div>
         <div class="flex items-center gap-1">
           <UButton size="xs" color="neutral" variant="ghost" @click="archiveCategory(cat)">
-            Archive
+            {{ t.accounts.archive }}
           </UButton>
         </div>
       </div>
