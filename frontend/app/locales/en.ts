@@ -115,6 +115,7 @@ export const en = {
     owed: 'owed',
     archive: 'Archive',
     delete: 'Delete',
+    viewTransactions: 'View transactions',
   },
   transactions: {
     title: 'Transactions',
@@ -144,6 +145,9 @@ export const en = {
     type: 'Type',
     actions: 'Actions',
     delete: 'Delete',
+    filteredByAccount: 'Showing transactions for',
+    showAllAccounts: 'Show all accounts',
+    backToAccounts: '← Accounts',
   },
   budgets: {
     title: 'Budgets',

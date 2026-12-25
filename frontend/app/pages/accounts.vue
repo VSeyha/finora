@@ -98,12 +98,16 @@
         <div
           v-for="acct in assetAccounts"
           :key="acct.id"
-          class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3"
+          role="button"
+          tabindex="0"
+          class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3 cursor-pointer hover:border-emerald-300 hover:shadow-sm transition-all group"
           :class="{ 'opacity-60': acct.archived }"
+          @click="openAccountTransactions(acct)"
+          @keydown.enter="openAccountTransactions(acct)"
         >
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="font-semibold text-slate-900">{{ acct.name }}</div>
+              <div class="font-semibold text-slate-900 group-hover:text-emerald-700 transition-colors">{{ acct.name }}</div>
               <div class="text-xs text-slate-500">{{ acct.type }} · {{ acct.currencyCode }}</div>
             </div>
             <UBadge :color="acct.archived ? 'neutral' : 'success'" variant="subtle">
@@ -118,13 +122,18 @@
               ≈ {{ overview?.baseCurrencySymbol }}{{ acct.currentBalanceInBase }} {{ acct.baseCurrencyCode }}
             </div>
           </div>
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct)">
-              Archive
-            </UButton>
-            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct)">
-              Delete
-            </UButton>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <span class="text-xs font-medium text-emerald-700 group-hover:underline">
+              {{ t.accounts.viewTransactions }} →
+            </span>
+            <div class="flex items-center gap-1">
+              <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
+                Archive
+              </UButton>
+              <UButton size="xs" color="error" variant="ghost" @click.stop="deleteAccount(acct)">
+                Delete
+              </UButton>
+            </div>
           </div>
         </div>
       </div>
@@ -137,12 +146,16 @@
         <div
           v-for="acct in liabilityAccounts"
           :key="acct.id"
-          class="bg-white border border-rose-200 rounded-xl p-5 shadow-xs space-y-3"
+          role="button"
+          tabindex="0"
+          class="bg-white border border-rose-200 rounded-xl p-5 shadow-xs space-y-3 cursor-pointer hover:border-rose-300 hover:shadow-sm transition-all group"
           :class="{ 'opacity-60': acct.archived }"
+          @click="openAccountTransactions(acct)"
+          @keydown.enter="openAccountTransactions(acct)"
         >
           <div class="flex items-start justify-between gap-2">
             <div>
-              <div class="font-semibold text-slate-900">{{ acct.name }}</div>
+              <div class="font-semibold text-slate-900 group-hover:text-rose-700 transition-colors">{{ acct.name }}</div>
               <div class="text-xs text-slate-500">CREDIT CARD · {{ acct.currencyCode }}</div>
             </div>
             <UBadge color="error" variant="subtle">Liability</UBadge>
@@ -155,13 +168,18 @@
               Credit limit: {{ acct.currencySymbol }}{{ acct.creditLimit }}
             </div>
           </div>
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct)">
-              Archive
-            </UButton>
-            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct)">
-              Delete
-            </UButton>
+          <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-100">
+            <span class="text-xs font-medium text-rose-600 group-hover:underline">
+              {{ t.accounts.viewTransactions }} →
+            </span>
+            <div class="flex items-center gap-1">
+              <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
+                Archive
+              </UButton>
+              <UButton size="xs" color="error" variant="ghost" @click.stop="deleteAccount(acct)">
+                Delete
+              </UButton>
+            </div>
           </div>
         </div>
       </div>
@@ -199,6 +217,10 @@ const form = reactive({
 
 const assetAccounts = computed(() => (overview.value?.accounts || []).filter(a => !a.liability))
 const liabilityAccounts = computed(() => (overview.value?.accounts || []).filter(a => a.liability))
+
+function openAccountTransactions(acct: AccountItem) {
+  navigateTo({ path: '/transactions', query: { accountId: acct.id } })
+}
 
 async function loadAccounts() {
   loading.value = true

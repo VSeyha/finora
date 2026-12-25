@@ -117,6 +117,35 @@
       </form>
     </div>
 
+    <!-- Selected Account Context Banner -->
+    <div
+      v-if="selectedAccount"
+      class="bg-emerald-50/80 border border-emerald-200 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3"
+    >
+      <div class="min-w-0 space-y-0.5">
+        <div class="text-xs font-medium text-emerald-700">
+          {{ t.transactions.filteredByAccount }}
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="font-bold text-slate-900">{{ selectedAccount.name }}</span>
+          <UBadge size="xs" variant="subtle" :color="selectedAccount.archived ? 'neutral' : 'success'">
+            {{ selectedAccount.type }} · {{ selectedAccount.currencyCode }}
+          </UBadge>
+          <span class="text-sm font-semibold text-emerald-800">
+            {{ selectedAccount.currencySymbol }}{{ selectedAccount.currentBalance }}
+          </span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <NuxtLink to="/accounts">
+          <UButton size="xs" color="neutral" variant="outline">{{ t.transactions.backToAccounts }}</UButton>
+        </NuxtLink>
+        <UButton size="xs" color="neutral" variant="ghost" @click="clearAccountFilter">
+          {{ t.transactions.showAllAccounts }}
+        </UButton>
+      </div>
+    </div>
+
     <!-- Filters Bar -->
     <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
       <UInput v-model="filters.q" placeholder="Search description..." @keyup.enter="loadTransactions(0)" />
@@ -127,9 +156,11 @@
         <option value="TRANSFER_OUT">Transfer Out</option>
         <option value="TRANSFER_IN">Transfer In</option>
       </select>
-      <select v-model="filters.accountId" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadTransactions(0)">
+      <select v-model="filters.accountId" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="onAccountFilterChange">
         <option value="">All Accounts</option>
-        <option v-for="a in activeAccounts" :key="a.id" :value="a.id">{{ a.name }}</option>
+        <option v-for="a in allAccounts" :key="a.id" :value="a.id">
+          {{ a.name }}{{ a.archived ? ' (Archived)' : '' }}
+        </option>
       </select>
       <UInput v-model="filters.fromDate" type="date" @change="loadTransactions(0)" />
       <div class="flex gap-2">
@@ -246,6 +277,8 @@ import type { AccountItem, AccountsOverview, CategoryItem, PageResponse, Transac
 
 definePageMeta({ middleware: 'auth' })
 
+const route = useRoute()
+const router = useRouter()
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
@@ -253,7 +286,8 @@ const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 const today = new Date().toISOString().slice(0, 10)
 
-const activeAccounts = ref<AccountItem[]>([])
+const allAccounts = ref<AccountItem[]>([])
+const activeAccounts = computed(() => allAccounts.value.filter(a => !a.archived))
 const categories = ref<CategoryItem[]>([])
 const pageData = ref<PageResponse<TransactionItem>>({
   content: [], page: 0, size: 20, totalElements: 0, totalPages: 0,
@@ -286,10 +320,14 @@ const transferForm = reactive({
 const filters = reactive({
   q: '',
   type: '',
-  accountId: '',
+  accountId: typeof route.query.accountId === 'string' ? route.query.accountId : '',
   fromDate: '',
   toDate: '',
 })
+
+const selectedAccount = computed(() =>
+  filters.accountId ? allAccounts.value.find(a => a.id === filters.accountId) || null : null,
+)
 
 const matchingCategories = computed(() =>
   categories.value.filter(c => c.type === (mode.value === 'INCOME' ? 'INCOME' : 'EXPENSE')),
@@ -299,13 +337,46 @@ watch(mode, () => {
   txForm.categoryId = ''
 })
 
+watch(() => route.query.accountId, async (nextId) => {
+  const normalized = typeof nextId === 'string' ? nextId : ''
+  if (filters.accountId !== normalized) {
+    filters.accountId = normalized
+    syncFormDefaultAccount()
+    await loadTransactions(0)
+  }
+})
+
+function syncFormDefaultAccount() {
+  if (filters.accountId && activeAccounts.value.some(a => a.id === filters.accountId)) {
+    txForm.accountId = filters.accountId
+  }
+}
+
+async function onAccountFilterChange() {
+  syncFormDefaultAccount()
+  const nextQuery = { ...route.query }
+  if (filters.accountId) {
+    nextQuery.accountId = filters.accountId
+  } else {
+    delete nextQuery.accountId
+  }
+  await router.replace({ query: nextQuery })
+  await loadTransactions(0)
+}
+
+async function clearAccountFilter() {
+  filters.accountId = ''
+  await onAccountFilterChange()
+}
+
 async function loadReferenceData() {
   const [acctOverview, catList] = await Promise.all([
-    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
+    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts?includeArchived=true`, { headers: auth.authHeaders(), credentials: 'include' }),
     $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, { headers: auth.authHeaders(), credentials: 'include' }),
   ])
-  activeAccounts.value = acctOverview.accounts
+  allAccounts.value = acctOverview.accounts
   categories.value = catList
+  syncFormDefaultAccount()
 }
 
 async function loadTransactions(page = 0) {

@@ -117,6 +117,7 @@ export const km: TranslationSchema = {
     owed: 'ជំពាក់',
     archive: 'ទុកក្នុងប័ណ្ណសារ',
     delete: 'លុប',
+    viewTransactions: 'មើលប្រតិបត្តិការ',
   },
   transactions: {
     title: 'ប្រតិបត្តិការ',
@@ -146,6 +147,9 @@ export const km: TranslationSchema = {
     type: 'ប្រភេទ',
     actions: 'សកម្មភាព',
     delete: 'លុប',
+    filteredByAccount: 'កំពុងបង្ហាញប្រតិបត្តិការសម្រាប់',
+    showAllAccounts: 'បង្ហាញគ្រប់គណនី',
+    backToAccounts: '← គណនី',
   },
   budgets: {
     title: 'ថវិកា',
