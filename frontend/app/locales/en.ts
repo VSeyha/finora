@@ -4,6 +4,14 @@ export const en = {
     subtitle: 'Personal Finance',
     tagline: 'Take Control of Your Money.',
   },
+  theme: {
+    label: 'Appearance',
+    system: 'System (Auto)',
+    light: 'Light Mode',
+    dark: 'Dark Mode',
+    switchToLight: 'Switch to Light Mode',
+    switchToDark: 'Switch to Dark Mode',
+  },
   nav: {
     overview: 'Core Finance',
     planningSection: 'Planning & Sharing',

@@ -12,7 +12,8 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <ThemeSwitcher />
         <LanguageSwitcher />
         <NuxtLink to="/auth/login">
           <UButton size="xs" color="neutral" variant="outline">{{ t.auth.signIn }}</UButton>

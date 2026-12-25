@@ -6,6 +6,14 @@ export const km: TranslationSchema = {
     subtitle: 'ហិរញ្ញវត្ថុផ្ទាល់ខ្លួន',
     tagline: 'គ្រប់គ្រងហិរញ្ញវត្ថុរបស់អ្នកដោយទំនុកចិត្ត។',
   },
+  theme: {
+    label: 'ផ្ទៃរចនាប័ទ្ម',
+    system: 'តាមប្រព័ន្ធ (ស្វ័យប្រវត្តិ)',
+    light: 'ផ្ទៃភ្លឺ (Light)',
+    dark: 'ផ្ទៃងងឹត (Dark)',
+    switchToLight: 'ប្តូរទៅផ្ទៃភ្លឺ',
+    switchToDark: 'ប្តូរទៅផ្ទៃងងឹត',
+  },
   nav: {
     overview: 'ហិរញ្ញវត្ថុស្នូល',
     planningSection: 'ផែនការ និងចែករំលែក',

@@ -28,6 +28,18 @@
           </select>
         </UFormField>
 
+        <UFormField :label="t.theme.label">
+          <select
+            v-model="selectedTheme"
+            class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm"
+            @change="onThemeChange"
+          >
+            <option value="system">{{ t.theme.system }}</option>
+            <option value="light">{{ t.theme.light }}</option>
+            <option value="dark">{{ t.theme.dark }}</option>
+          </select>
+        </UFormField>
+
         <UFormField :label="t.settings.baseCurrency">
           <USelect v-model="prefs.baseCurrencyCode" :items="['USD', 'KHR']" class="w-full" />
         </UFormField>
@@ -85,16 +97,19 @@
 
 <script setup lang="ts">
 import type { LocaleCode } from '~/composables/useI18n'
+import type { ThemePreference } from '~/composables/useTheme'
 
 definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { locale, t, setLocale } = useI18n()
+const { preference, setTheme } = useTheme()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 
 const selectedLang = ref<LocaleCode>(locale.value)
+const selectedTheme = ref<ThemePreference>(preference.value)
 const loading = ref(true)
 const saving = ref(false)
 const exporting = ref(false)
@@ -112,8 +127,16 @@ watch(locale, (val) => {
   selectedLang.value = val
 })
 
+watch(preference, (val) => {
+  selectedTheme.value = val
+})
+
 async function onLanguageChange() {
   await setLocale(selectedLang.value, true)
+}
+
+function onThemeChange() {
+  setTheme(selectedTheme.value)
 }
 
 onMounted(async () => {

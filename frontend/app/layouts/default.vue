@@ -13,7 +13,10 @@
               <div class="text-xs text-slate-500 truncate">{{ t.brand.subtitle }}</div>
             </div>
           </NuxtLink>
-          <LanguageSwitcher class="shrink-0" />
+          <div class="flex items-center gap-1.5 shrink-0">
+            <ThemeSwitcher />
+            <LanguageSwitcher />
+          </div>
         </div>
 
         <SidebarNav :sections="navSections" />
@@ -57,6 +60,7 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
+        <ThemeSwitcher />
         <LanguageSwitcher />
         <NuxtLink to="/transactions">
           <UButton size="xs" color="primary">{{ t.nav.addShort }}</UButton>

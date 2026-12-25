@@ -11,7 +11,10 @@
             <p class="text-xs text-slate-500 truncate">{{ t.brand.tagline }}</p>
           </div>
         </div>
-        <LanguageSwitcher class="shrink-0" />
+        <div class="flex items-center gap-1.5 shrink-0">
+          <ThemeSwitcher />
+          <LanguageSwitcher />
+        </div>
       </div>
       <slot />
     </div>
