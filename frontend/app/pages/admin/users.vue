@@ -141,21 +141,44 @@
         </div>
 
         <!-- Search & Filter Bar -->
-        <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <UInput v-model="filters.q" :placeholder="t.admin.searchPlaceholder" @keyup.enter="loadUsers(0)" />
-          <select v-model="filters.status" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadUsers(0)">
-            <option value="">{{ t.admin.allStatuses }}</option>
-            <option value="PENDING">PENDING</option>
-            <option value="ACTIVE">ACTIVE</option>
-            <option value="REJECTED">REJECTED</option>
-            <option value="DEACTIVATED">DEACTIVATED</option>
-          </select>
-          <select v-model="filters.role" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadUsers(0)">
-            <option value="">{{ t.admin.allRoles }}</option>
-            <option value="USER">USER</option>
-            <option value="ADMIN">ADMIN</option>
-          </select>
-          <UButton color="neutral" variant="outline" class="justify-center" @click="loadUsers(0)">{{ t.admin.filter }}</UButton>
+        <div class="@container bg-white border border-slate-200 rounded-xl p-4">
+          <div class="grid grid-cols-1 @[480px]:grid-cols-2 @[760px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center">
+            <UInput
+              v-model="filters.q"
+              :placeholder="t.admin.searchPlaceholder"
+              class="w-full min-w-0"
+              :ui="{ base: 'h-9 min-w-0' }"
+              @keyup.enter="loadUsers(0)"
+            />
+            <select
+              v-model="filters.status"
+              class="w-full min-w-0 h-9 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              @change="loadUsers(0)"
+            >
+              <option value="">{{ t.admin.allStatuses }}</option>
+              <option value="PENDING">PENDING</option>
+              <option value="ACTIVE">ACTIVE</option>
+              <option value="REJECTED">REJECTED</option>
+              <option value="DEACTIVATED">DEACTIVATED</option>
+            </select>
+            <select
+              v-model="filters.role"
+              class="w-full min-w-0 h-9 rounded-md border border-slate-300 bg-white px-3 text-sm"
+              @change="loadUsers(0)"
+            >
+              <option value="">{{ t.admin.allRoles }}</option>
+              <option value="USER">USER</option>
+              <option value="ADMIN">ADMIN</option>
+            </select>
+            <UButton
+              color="neutral"
+              variant="outline"
+              class="h-9 w-full @[760px]:w-auto justify-center whitespace-nowrap px-4 shrink-0"
+              @click="loadUsers(0)"
+            >
+              {{ t.admin.filter }}
+            </UButton>
+          </div>
         </div>
 
         <!-- Users List: Skeleton or Mobile Cards (< md) + Desktop Table (md+) -->

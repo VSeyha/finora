@@ -21,7 +21,7 @@
 
     <!-- Quick-Add Panel (Expense / Income / Transfer) -->
     <div v-if="showForm" class="bg-white border border-emerald-200 rounded-xl p-6 shadow-xs space-y-4">
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <UButton
           v-for="tab in (['EXPENSE', 'INCOME', 'TRANSFER'] as const)"
           :key="tab"
@@ -136,7 +136,7 @@
           </span>
         </div>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
         <NuxtLink to="/accounts">
           <UButton size="xs" color="neutral" variant="outline">{{ t.transactions.backToAccounts }}</UButton>
         </NuxtLink>
@@ -147,25 +147,58 @@
     </div>
 
     <!-- Filters Bar -->
-    <div class="bg-white border border-slate-200 rounded-xl p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-      <UInput v-model="filters.q" :placeholder="t.transactions.searchPlaceholder" @keyup.enter="loadTransactions(0)" />
-      <select v-model="filters.type" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="loadTransactions(0)">
-        <option value="">{{ t.transactions.allTypes }}</option>
-        <option value="INCOME">{{ t.transactions.income }}</option>
-        <option value="EXPENSE">{{ t.transactions.expense }}</option>
-        <option value="TRANSFER_OUT">{{ t.transactions.transferOut }}</option>
-        <option value="TRANSFER_IN">{{ t.transactions.transferIn }}</option>
-      </select>
-      <select v-model="filters.accountId" class="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm" @change="onAccountFilterChange">
-        <option value="">{{ t.transactions.allAccounts }}</option>
-        <option v-for="a in allAccounts" :key="a.id" :value="a.id">
-          {{ a.name }}{{ a.archived ? ` (${t.accounts.archived})` : '' }}
-        </option>
-      </select>
-      <UInput v-model="filters.fromDate" type="date" @change="loadTransactions(0)" />
-      <div class="flex gap-2">
-        <UInput v-model="filters.toDate" type="date" class="flex-1" @change="loadTransactions(0)" />
-        <UButton color="neutral" variant="outline" size="sm" @click="loadTransactions(0)">{{ t.transactions.filter }}</UButton>
+    <div class="@container bg-white border border-slate-200 rounded-xl p-4">
+      <div class="grid grid-cols-1 @[480px]:grid-cols-2 @[640px]:grid-cols-3 @[1060px]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-center">
+        <UInput
+          v-model="filters.q"
+          :placeholder="t.transactions.searchPlaceholder"
+          class="w-full min-w-0 @[480px]:col-span-2 @[640px]:col-span-1"
+          :ui="{ base: 'h-9 min-w-0' }"
+          @keyup.enter="loadTransactions(0)"
+        />
+        <select
+          v-model="filters.type"
+          class="w-full min-w-0 h-9 rounded-md border border-slate-300 bg-white px-3 text-sm"
+          @change="loadTransactions(0)"
+        >
+          <option value="">{{ t.transactions.allTypes }}</option>
+          <option value="INCOME">{{ t.transactions.income }}</option>
+          <option value="EXPENSE">{{ t.transactions.expense }}</option>
+          <option value="TRANSFER_OUT">{{ t.transactions.transferOut }}</option>
+          <option value="TRANSFER_IN">{{ t.transactions.transferIn }}</option>
+        </select>
+        <select
+          v-model="filters.accountId"
+          class="w-full min-w-0 h-9 rounded-md border border-slate-300 bg-white px-3 text-sm"
+          @change="onAccountFilterChange"
+        >
+          <option value="">{{ t.transactions.allAccounts }}</option>
+          <option v-for="a in allAccounts" :key="a.id" :value="a.id">
+            {{ a.name }}{{ a.archived ? ` (${t.accounts.archived})` : '' }}
+          </option>
+        </select>
+        <UInput
+          v-model="filters.fromDate"
+          type="date"
+          class="w-full min-w-0"
+          :ui="{ base: 'h-9 min-w-0' }"
+          @change="loadTransactions(0)"
+        />
+        <UInput
+          v-model="filters.toDate"
+          type="date"
+          class="w-full min-w-0"
+          :ui="{ base: 'h-9 min-w-0' }"
+          @change="loadTransactions(0)"
+        />
+        <UButton
+          color="neutral"
+          variant="outline"
+          class="h-9 w-full @[480px]:col-span-2 @[640px]:col-span-1 @[1060px]:w-auto justify-center whitespace-nowrap px-4 shrink-0"
+          @click="loadTransactions(0)"
+        >
+          {{ t.transactions.filter }}
+        </UButton>
       </div>
     </div>
 
@@ -257,7 +290,7 @@
       </div>
 
       <!-- Pagination -->
-      <div v-if="pageData.totalPages > 1" class="flex items-center justify-between px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
+      <div v-if="pageData.totalPages > 1" class="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 text-xs text-slate-500">
         <span>{{ t.transactions.showingPage }} {{ pageData.page + 1 }} {{ t.transactions.ofWord }} {{ pageData.totalPages }} ({{ pageData.totalElements }} {{ t.transactions.totalWord }})</span>
         <div class="flex gap-2">
           <UButton size="xs" color="neutral" variant="outline" :disabled="pageData.page === 0" @click="loadTransactions(pageData.page - 1)">
