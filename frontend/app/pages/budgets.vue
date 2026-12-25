@@ -81,7 +81,7 @@
             >
               {{ b.usagePercent }}%
             </UBadge>
-            <UButton size="xs" color="neutral" variant="ghost" @click="archiveBudget(b.id)">Archive</UButton>
+            <UButton size="xs" color="neutral" variant="ghost" @click="archiveBudget(b)">Archive</UButton>
           </div>
         </div>
 
@@ -132,6 +132,8 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 const now = new Date()
 const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)
@@ -167,6 +169,7 @@ async function loadData() {
 async function createBudget() {
   saving.value = true
   errorMsg.value = ''
+  const createdName = form.name
   try {
     await $fetch(`${config.public.apiBase}/budgets`, {
       method: 'POST',
@@ -187,21 +190,39 @@ async function createBudget() {
     form.totalAmount = ''
     form.allocations = []
     showCreate.value = false
+    snackbar.success(t.value.feedback.budgetCreated, createdName)
     await loadData()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create budget.'
+    const msg = err?.data?.detail || 'Failed to create budget.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
-async function archiveBudget(id: string) {
-  await $fetch(`${config.public.apiBase}/budgets/${id}`, {
-    method: 'DELETE',
-    headers: auth.authHeaders(),
-    credentials: 'include',
+async function archiveBudget(b: BudgetItem) {
+  const ok = await confirm({
+    title: t.value.feedback.confirmArchiveBudgetTitle,
+    message: `${b.name} — ${t.value.feedback.confirmArchiveBudgetMsg}`,
+    confirmLabel: t.value.feedback.archiveBtn,
+    tone: 'warning',
   })
-  await loadData()
+  if (!ok) return
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/budgets/${b.id}`, {
+      method: 'DELETE',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.budgetArchived, b.name)
+    await loadData()
+  } catch (err: any) {
+    const msg = err?.data?.detail || 'Failed to archive budget.'
+    errorMsg.value = msg
+    snackbar.error(msg)
+  }
 }
 
 onMounted(loadData)

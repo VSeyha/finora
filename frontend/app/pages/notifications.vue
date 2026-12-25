@@ -71,6 +71,7 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const snackbar = useSnackbar()
 
 const pageData = ref<NotificationsPage>({
   content: [], unreadCount: 0, page: 0, size: 20, totalElements: 0, totalPages: 0,
@@ -92,6 +93,7 @@ async function markRead(id: string) {
     headers: auth.authHeaders(),
     credentials: 'include',
   })
+  snackbar.info(t.value.feedback.notifRead)
   await loadData()
 }
 
@@ -101,6 +103,7 @@ async function markAllRead() {
     headers: auth.authHeaders(),
     credentials: 'include',
   })
+  snackbar.success(t.value.feedback.notifAllRead)
   await loadData()
 }
 
@@ -112,6 +115,7 @@ async function savePrefs() {
     credentials: 'include',
     body: prefs.value,
   })
+  snackbar.success(t.value.feedback.notifPrefsSaved)
 }
 
 onMounted(loadData)

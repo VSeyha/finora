@@ -111,7 +111,7 @@
             <UButton v-if="r.status === 'ACTIVE'" size="xs" color="primary" variant="soft" @click="runNow(r.id)">
               Run Now
             </UButton>
-            <UButton v-if="r.status === 'ACTIVE'" size="xs" color="neutral" variant="outline" @click="pauseRule(r.id)">
+            <UButton v-if="r.status === 'ACTIVE'" size="xs" color="neutral" variant="outline" @click="pauseRule(r)">
               Pause
             </UButton>
             <UButton v-if="r.status === 'PAUSED'" size="xs" color="primary" variant="outline" @click="resumeRule(r.id)">
@@ -167,6 +167,8 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 const today = new Date().toISOString().slice(0, 10)
 
 const rules = ref<RecurringRuleItem[]>([])
@@ -237,27 +239,47 @@ async function createRule() {
     form.amount = ''
     form.description = ''
     showCreate.value = false
-    successMsg.value = 'Recurring rule created.'
+    snackbar.success(t.value.feedback.ruleCreated)
     await loadAll()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create recurring rule.'
+    const msg = err?.data?.detail || 'Failed to create recurring rule.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
-async function pauseRule(id: string) {
-  await $fetch(`${config.public.apiBase}/recurring-rules/${id}/pause`, {
-    method: 'POST', headers: auth.authHeaders(), credentials: 'include',
+async function pauseRule(rule: RecurringRuleItem) {
+  const label = rule.description || rule.categoryName || rule.type
+  const ok = await confirm({
+    title: t.value.feedback.confirmPauseRuleTitle,
+    message: `${label} — ${t.value.feedback.confirmPauseRuleMsg}`,
+    confirmLabel: t.value.feedback.pauseBtn,
+    tone: 'warning',
   })
-  await loadAll()
+  if (!ok) return
+  try {
+    await $fetch(`${config.public.apiBase}/recurring-rules/${rule.id}/pause`, {
+      method: 'POST', headers: auth.authHeaders(), credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.rulePaused, label)
+    await loadAll()
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to pause rule.')
+  }
 }
 
 async function resumeRule(id: string) {
-  await $fetch(`${config.public.apiBase}/recurring-rules/${id}/resume`, {
-    method: 'POST', headers: auth.authHeaders(), credentials: 'include',
-  })
-  await loadAll()
+  try {
+    await $fetch(`${config.public.apiBase}/recurring-rules/${id}/resume`, {
+      method: 'POST', headers: auth.authHeaders(), credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.ruleResumed)
+    await loadAll()
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to resume rule.')
+  }
 }
 
 async function toggleHistory(ruleId: string) {
@@ -280,27 +302,37 @@ async function runNow(ruleId: string) {
       `${config.public.apiBase}/recurring-rules/${ruleId}/run-now`,
       { method: 'POST', headers: auth.authHeaders(), credentials: 'include' },
     )
-    successMsg.value = res.status === 'SUCCESS'
-      ? `Executed occurrence for ${res.scheduledDate}.`
-      : `Execution failed: ${res.errorMessage}`
+    if (res.status === 'SUCCESS') {
+      snackbar.success(t.value.feedback.ruleExecuted, res.scheduledDate)
+    } else {
+      snackbar.error(res.errorMessage || 'Execution failed.')
+    }
     await loadAll()
     expandedRuleId.value = null
     await toggleHistory(ruleId)
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to execute rule.'
+    const msg = err?.data?.detail || 'Failed to execute rule.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   }
 }
 
 async function retryExecution(ruleId: string, executionId: string) {
-  const res = await $fetch<RecurringExecutionItem>(
-    `${config.public.apiBase}/recurring-rules/${ruleId}/executions/${executionId}/retry`,
-    { method: 'POST', headers: auth.authHeaders(), credentials: 'include' },
-  )
-  successMsg.value = res.status === 'SUCCESS'
-    ? 'Failed occurrence retried and succeeded!'
-    : `Retry failed: ${res.errorMessage}`
-  expandedRuleId.value = null
-  await toggleHistory(ruleId)
+  try {
+    const res = await $fetch<RecurringExecutionItem>(
+      `${config.public.apiBase}/recurring-rules/${ruleId}/executions/${executionId}/retry`,
+      { method: 'POST', headers: auth.authHeaders(), credentials: 'include' },
+    )
+    if (res.status === 'SUCCESS') {
+      snackbar.success(t.value.feedback.ruleRetried)
+    } else {
+      snackbar.error(res.errorMessage || 'Retry failed.')
+    }
+    expandedRuleId.value = null
+    await toggleHistory(ruleId)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Retry failed.')
+  }
 }
 
 onMounted(loadAll)

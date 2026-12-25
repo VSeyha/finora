@@ -169,7 +169,7 @@
               </UBadge>
               <span class="text-xs text-slate-500 truncate">{{ tx.categoryName || 'Internal Transfer' }}</span>
             </div>
-            <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx.id)">
+            <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx)">
               Delete
             </UButton>
           </div>
@@ -215,7 +215,7 @@
                 {{ tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? '+' : '-' }}{{ tx.currencySymbol }}{{ tx.amount }}
               </td>
               <td class="px-4 py-3 text-right whitespace-nowrap">
-                <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx.id)">
+                <UButton size="xs" color="error" variant="ghost" @click="deleteTx(tx)">
                   Delete
                 </UButton>
               </td>
@@ -248,6 +248,8 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 const today = new Date().toISOString().slice(0, 10)
 
 const activeAccounts = ref<AccountItem[]>([])
@@ -357,10 +359,12 @@ async function submitTransaction() {
     txForm.amount = ''
     txForm.description = ''
     showForm.value = false
-    successMsg.value = `${mode.value === 'INCOME' ? 'Income' : 'Expense'} recorded and balance updated.`
+    snackbar.success(t.value.feedback.txCreated)
     await Promise.all([loadReferenceData(), loadTransactions(0)])
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to record transaction.'
+    const msg = err?.data?.detail || 'Failed to record transaction.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
@@ -387,28 +391,40 @@ async function submitTransfer() {
     transferForm.amount = ''
     transferForm.description = ''
     showForm.value = false
-    successMsg.value = 'Transfer completed atomically across both accounts.'
+    snackbar.success(t.value.feedback.transferCreated)
     await Promise.all([loadReferenceData(), loadTransactions(0)])
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Transfer failed.'
+    const msg = err?.data?.detail || 'Transfer failed.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
-async function deleteTx(id: string) {
+async function deleteTx(tx: TransactionItem) {
+  const label = `${tx.description || tx.categoryName || tx.type} (${tx.currencySymbol}${tx.amount})`
+  const ok = await confirm({
+    title: t.value.feedback.confirmDeleteTxTitle,
+    message: `${label} — ${t.value.feedback.confirmDeleteTxMsg}`,
+    confirmLabel: t.value.feedback.deleteBtn,
+    tone: 'danger',
+  })
+  if (!ok) return
   errorMsg.value = ''
   successMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/transactions/${id}`, {
+    await $fetch(`${config.public.apiBase}/transactions/${tx.id}`, {
       method: 'DELETE',
       headers: auth.authHeaders(),
       credentials: 'include',
     })
-    successMsg.value = 'Transaction deleted and account balance reversed.'
+    snackbar.success(t.value.feedback.txDeleted, label)
     await Promise.all([loadReferenceData(), loadTransactions(pageData.value.page)])
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to delete transaction.'
+    const msg = err?.data?.detail || 'Failed to delete transaction.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   }
 }
 

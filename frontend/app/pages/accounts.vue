@@ -116,10 +116,10 @@
             </div>
           </div>
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct.id)">
+            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct)">
               Archive
             </UButton>
-            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct.id)">
+            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct)">
               Delete
             </UButton>
           </div>
@@ -153,10 +153,10 @@
             </div>
           </div>
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct.id)">
+            <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click="archiveAccount(acct)">
               Archive
             </UButton>
-            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct.id)">
+            <UButton size="xs" color="error" variant="ghost" @click="deleteAccount(acct)">
               Delete
             </UButton>
           </div>
@@ -167,13 +167,15 @@
 </template>
 
 <script setup lang="ts">
-import type { AccountType, AccountsOverview } from '~/types/finance'
+import type { AccountItem, AccountType, AccountsOverview } from '~/types/finance'
 
 definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 
 const overview = ref<AccountsOverview | null>(null)
 const includeArchived = ref(false)
@@ -208,6 +210,7 @@ async function loadAccounts() {
 async function createAccount() {
   saving.value = true
   errorMsg.value = ''
+  const createdName = form.name
   try {
     await $fetch(`${config.public.apiBase}/accounts`, {
       method: 'POST',
@@ -226,34 +229,62 @@ async function createAccount() {
     form.openingBalance = '0.00'
     form.creditLimit = ''
     showCreate.value = false
+    snackbar.success(t.value.feedback.accountCreated, createdName)
     await loadAccounts()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create account.'
+    const msg = err?.data?.detail || 'Failed to create account.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
-async function archiveAccount(id: string) {
-  await $fetch(`${config.public.apiBase}/accounts/${id}/archive`, {
-    method: 'POST',
-    headers: auth.authHeaders(),
-    credentials: 'include',
+async function archiveAccount(acct: AccountItem) {
+  const ok = await confirm({
+    title: t.value.feedback.confirmArchiveAccountTitle,
+    message: `${acct.name} — ${t.value.feedback.confirmArchiveAccountMsg}`,
+    confirmLabel: t.value.feedback.archiveBtn,
+    tone: 'warning',
   })
-  await loadAccounts()
-}
-
-async function deleteAccount(id: string) {
+  if (!ok) return
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/accounts/${id}`, {
+    await $fetch(`${config.public.apiBase}/accounts/${acct.id}/archive`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.accountArchived, acct.name)
+    await loadAccounts()
+  } catch (err: any) {
+    const msg = err?.data?.detail || 'Could not archive account.'
+    errorMsg.value = msg
+    snackbar.error(msg)
+  }
+}
+
+async function deleteAccount(acct: AccountItem) {
+  const ok = await confirm({
+    title: t.value.feedback.confirmDeleteAccountTitle,
+    message: `${acct.name} — ${t.value.feedback.confirmDeleteAccountMsg}`,
+    confirmLabel: t.value.feedback.deleteBtn,
+    tone: 'danger',
+  })
+  if (!ok) return
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/accounts/${acct.id}`, {
       method: 'DELETE',
       headers: auth.authHeaders(),
       credentials: 'include',
     })
+    snackbar.success(t.value.feedback.accountDeleted, acct.name)
     await loadAccounts()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Could not delete account.'
+    const msg = err?.data?.detail || 'Could not delete account.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   }
 }
 

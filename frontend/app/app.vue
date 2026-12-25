@@ -3,5 +3,7 @@
     <NuxtLayout>
       <NuxtPage />
     </NuxtLayout>
+    <ConfirmDialog />
+    <SnackbarHost />
   </UApp>
 </template>

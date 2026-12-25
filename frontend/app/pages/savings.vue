@@ -104,6 +104,7 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const snackbar = useSnackbar()
 const today = new Date().toISOString().slice(0, 10)
 
 const goals = ref<SavingsGoalItem[]>([])
@@ -137,6 +138,7 @@ async function loadData() {
 async function createGoal() {
   saving.value = true
   errorMsg.value = ''
+  const createdName = goalForm.name
   try {
     await $fetch(`${config.public.apiBase}/savings-goals`, {
       method: 'POST',
@@ -153,9 +155,12 @@ async function createGoal() {
     goalForm.targetAmount = ''
     goalForm.deadline = ''
     showCreate.value = false
+    snackbar.success(t.value.feedback.goalCreated, createdName)
     await loadData()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create savings goal.'
+    const msg = err?.data?.detail || 'Failed to create savings goal.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
@@ -177,9 +182,12 @@ async function submitContribution(goalId: string) {
     })
     contribForm.amount = ''
     contributingGoalId.value = null
+    snackbar.success(t.value.feedback.contributionAdded)
     await loadData()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to add contribution.'
+    const msg = err?.data?.detail || 'Failed to add contribution.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }

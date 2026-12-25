@@ -107,6 +107,7 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const snackbar = useSnackbar()
 const now = new Date()
 const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString().slice(0, 10)
 const today = now.toISOString().slice(0, 10)
@@ -163,6 +164,9 @@ async function downloadExport(format: 'CSV' | 'PDF') {
     a.download = `finora-report-${fromDate.value}-to-${toDate.value}.${format.toLowerCase()}`
     a.click()
     URL.revokeObjectURL(href)
+    snackbar.success(`${format} report downloaded.`)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || `Failed to export ${format} report.`)
   } finally {
     exporting.value = false
   }

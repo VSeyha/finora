@@ -75,6 +75,7 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { locale, t, setLocale } = useI18n()
+const snackbar = useSnackbar()
 
 const selectedLang = ref<LocaleCode>(locale.value)
 const saving = ref(false)
@@ -118,7 +119,9 @@ async function savePreferences() {
   try {
     await setLocale(selectedLang.value, true)
     await auth.updatePreferences({ ...prefs })
-    savedMsg.value = t.value.settings.savedSuccess
+    snackbar.success(t.value.settings.savedSuccess)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to save preferences.')
   } finally {
     saving.value = false
   }
@@ -138,6 +141,9 @@ async function exportPersonalData() {
     a.download = 'finora-personal-data-export.json'
     a.click()
     URL.revokeObjectURL(href)
+    snackbar.success(t.value.feedback.dataExported)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to export personal data.')
   } finally {
     exporting.value = false
   }

@@ -209,6 +209,8 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 
 const pageData = ref<AdminUsersPage>({
   totalUsers: 0,
@@ -262,6 +264,7 @@ async function createUser() {
   saving.value = true
   errorMsg.value = ''
   successMsg.value = ''
+  const createdEmail = createForm.email
   try {
     await $fetch(`${config.public.apiBase}/admin/users`, {
       method: 'POST',
@@ -273,19 +276,30 @@ async function createUser() {
     createForm.email = ''
     createForm.password = ''
     showCreate.value = false
-    successMsg.value = 'User account created.'
+    snackbar.success(t.value.feedback.userCreated, createdEmail)
     await loadUsers(0)
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create user.'
+    const msg = err?.data?.detail || 'Failed to create user.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
 async function toggleStatus(u: AdminUserSummary) {
+  const nextStatus = u.status === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE'
+  if (nextStatus === 'DEACTIVATED') {
+    const ok = await confirm({
+      title: t.value.feedback.confirmDeactivateUserTitle,
+      message: `${u.email} — ${t.value.feedback.confirmDeactivateUserMsg}`,
+      confirmLabel: t.value.feedback.deactivateBtn,
+      tone: 'danger',
+    })
+    if (!ok) return
+  }
   errorMsg.value = ''
   successMsg.value = ''
-  const nextStatus = u.status === 'ACTIVE' ? 'DEACTIVATED' : 'ACTIVE'
   try {
     await $fetch(`${config.public.apiBase}/admin/users/${u.id}/status`, {
       method: 'PATCH',
@@ -293,17 +307,26 @@ async function toggleStatus(u: AdminUserSummary) {
       credentials: 'include',
       body: { status: nextStatus },
     })
-    successMsg.value = `${u.email} is now ${nextStatus}.`
+    snackbar.success(t.value.feedback.userStatusUpdated, `${u.email} → ${nextStatus}`)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to update status.'
+    const msg = err?.data?.detail || 'Failed to update status.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   }
 }
 
 async function toggleRole(u: AdminUserSummary) {
+  const nextRole: UserRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN'
+  const ok = await confirm({
+    title: t.value.feedback.confirmRoleChangeTitle,
+    message: `${u.email} (${u.role} → ${nextRole}) — ${t.value.feedback.confirmRoleChangeMsg}`,
+    confirmLabel: t.value.feedback.confirmBtn,
+    tone: 'warning',
+  })
+  if (!ok) return
   errorMsg.value = ''
   successMsg.value = ''
-  const nextRole: UserRole = u.role === 'ADMIN' ? 'USER' : 'ADMIN'
   try {
     await $fetch(`${config.public.apiBase}/admin/users/${u.id}/role`, {
       method: 'PATCH',
@@ -311,10 +334,12 @@ async function toggleRole(u: AdminUserSummary) {
       credentials: 'include',
       body: { role: nextRole },
     })
-    successMsg.value = `${u.email} role updated to ${nextRole}.`
+    snackbar.success(t.value.feedback.userRoleUpdated, `${u.email} → ${nextRole}`)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to update role.'
+    const msg = err?.data?.detail || 'Failed to update role.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   }
 }
 

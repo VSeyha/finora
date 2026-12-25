@@ -330,6 +330,62 @@ export const en = {
     empty: 'No registered user accounts match your filter.',
     accessDenied: 'Administrator access required to view user management.',
   },
+  feedback: {
+    confirmBtn: 'Confirm',
+    cancelBtn: 'Cancel',
+    deleteBtn: 'Delete',
+    archiveBtn: 'Archive',
+    pauseBtn: 'Pause',
+    deactivateBtn: 'Deactivate',
+    // Accounts
+    confirmDeleteAccountTitle: 'Delete Account?',
+    confirmDeleteAccountMsg: 'Are you sure you want to permanently delete this account? This action cannot be undone.',
+    confirmArchiveAccountTitle: 'Archive Account?',
+    confirmArchiveAccountMsg: 'Archived accounts cannot receive new transactions, but historical records are preserved.',
+    accountCreated: 'Account created successfully.',
+    accountArchived: 'Account archived.',
+    accountDeleted: 'Account deleted successfully.',
+    // Categories
+    confirmArchiveCategoryTitle: 'Archive Category?',
+    confirmArchiveCategoryMsg: 'Archived categories are hidden from new transactions while keeping past reports intact.',
+    categoryCreated: 'Category created successfully.',
+    categoryArchived: 'Category archived.',
+    // Transactions & Transfers
+    confirmDeleteTxTitle: 'Delete Transaction?',
+    confirmDeleteTxMsg: 'Deleting this transaction will reverse its effect on your account balance.',
+    txCreated: 'Transaction recorded and balance updated.',
+    transferCreated: 'Transfer completed across both accounts.',
+    txDeleted: 'Transaction deleted and balance reversed.',
+    // Budgets
+    confirmArchiveBudgetTitle: 'Archive Budget?',
+    confirmArchiveBudgetMsg: 'Are you sure you want to archive this budget?',
+    budgetCreated: 'Budget created successfully.',
+    budgetArchived: 'Budget archived.',
+    // Savings Goals
+    goalCreated: 'Savings goal created successfully.',
+    contributionAdded: 'Savings contribution recorded.',
+    // Recurring Rules
+    confirmPauseRuleTitle: 'Pause Recurring Rule?',
+    confirmPauseRuleMsg: 'Automatic transactions will stop until you resume this rule.',
+    ruleCreated: 'Recurring rule created successfully.',
+    rulePaused: 'Recurring rule paused.',
+    ruleResumed: 'Recurring rule resumed.',
+    ruleExecuted: 'Recurring occurrence executed.',
+    ruleRetried: 'Failed occurrence retried.',
+    // Notifications & Settings
+    notifRead: 'Notification marked as read.',
+    notifAllRead: 'All notifications marked as read.',
+    notifPrefsSaved: 'Notification preferences saved.',
+    dataExported: 'Personal data exported.',
+    // Admin Users
+    confirmDeactivateUserTitle: 'Deactivate User Account?',
+    confirmDeactivateUserMsg: 'This user will be signed out immediately and unable to log in until reactivated.',
+    confirmRoleChangeTitle: 'Change User Role?',
+    confirmRoleChangeMsg: 'Are you sure you want to update this user\'s role permissions?',
+    userCreated: 'User account created successfully.',
+    userStatusUpdated: 'User status updated.',
+    userRoleUpdated: 'User role updated.',
+  },
 }
 
 export type TranslationSchema = typeof en

@@ -82,7 +82,7 @@
           </div>
         </div>
         <div class="flex items-center gap-1">
-          <UButton size="xs" color="neutral" variant="ghost" @click="archiveCategory(cat.id)">
+          <UButton size="xs" color="neutral" variant="ghost" @click="archiveCategory(cat)">
             Archive
           </UButton>
         </div>
@@ -99,6 +99,8 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const { confirm } = useConfirm()
+const snackbar = useSnackbar()
 
 const categories = ref<CategoryItem[]>([])
 const activeTab = ref<CategoryType>('EXPENSE')
@@ -134,6 +136,7 @@ async function loadCategories() {
 async function createCategory() {
   saving.value = true
   errorMsg.value = ''
+  const createdName = form.name
   try {
     await $fetch(`${config.public.apiBase}/categories`, {
       method: 'POST',
@@ -144,21 +147,39 @@ async function createCategory() {
     form.name = ''
     showCreate.value = false
     activeTab.value = form.type
+    snackbar.success(t.value.feedback.categoryCreated, createdName)
     await loadCategories()
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to create category.'
+    const msg = err?.data?.detail || 'Failed to create category.'
+    errorMsg.value = msg
+    snackbar.error(msg)
   } finally {
     saving.value = false
   }
 }
 
-async function archiveCategory(id: string) {
-  await $fetch(`${config.public.apiBase}/categories/${id}/archive`, {
-    method: 'POST',
-    headers: auth.authHeaders(),
-    credentials: 'include',
+async function archiveCategory(cat: CategoryItem) {
+  const ok = await confirm({
+    title: t.value.feedback.confirmArchiveCategoryTitle,
+    message: `${cat.name} — ${t.value.feedback.confirmArchiveCategoryMsg}`,
+    confirmLabel: t.value.feedback.archiveBtn,
+    tone: 'warning',
   })
-  await loadCategories()
+  if (!ok) return
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/categories/${cat.id}/archive`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.categoryArchived, cat.name)
+    await loadCategories()
+  } catch (err: any) {
+    const msg = err?.data?.detail || 'Failed to archive category.'
+    errorMsg.value = msg
+    snackbar.error(msg)
+  }
 }
 
 onMounted(loadCategories)
