@@ -234,6 +234,7 @@ const navItems = computed(() => {
     { label: t.value.nav.transactions, to: '/transactions' },
     { label: t.value.nav.budgets, to: '/budgets' },
     { label: t.value.nav.savings, to: '/savings' },
+    { label: t.value.nav.groups, to: '/groups' },
     { label: t.value.nav.recurring, to: '/recurring' },
     { label: t.value.nav.reports, to: '/reports' },
     { label: t.value.nav.loanCalculator, to: '/loan-calculator' },
@@ -249,7 +250,7 @@ const navItems = computed(() => {
 })
 
 const currentPageTitle = computed(() => {
-  const match = navItems.value.find(i => i.to === route.path)
+  const match = navItems.value.find(i => i.to === route.path || (i.to !== '/' && route.path.startsWith(`${i.to}/`)))
   return match ? match.label : t.value.brand.name
 })
 

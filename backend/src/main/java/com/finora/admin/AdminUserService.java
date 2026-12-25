@@ -267,6 +267,16 @@ public class AdminUserService {
         jdbcTemplate.update("DELETE FROM password_reset_tokens WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("UPDATE user_invites SET used_by = NULL WHERE used_by = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM user_invites WHERE created_by = ?", targetUserId);
+        // Clean up Group Expense Sharing references cleanly
+        jdbcTemplate.update("DELETE FROM fn_group_expense_audits WHERE action_by_user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM fn_group_settlement_audits WHERE action_by_user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM fn_group_invitations WHERE invited_by_user_id = ? OR invited_user_id = ?", targetUserId, targetUserId);
+        jdbcTemplate.update("UPDATE fn_group_members SET member_type = 'GUEST', user_id = NULL, status = 'REMOVED' WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("UPDATE fn_group_members SET invited_by_user_id = NULL WHERE invited_by_user_id = ?", targetUserId);
+        jdbcTemplate.update("UPDATE fn_group_settlements SET confirmed_by_user_id = NULL WHERE confirmed_by_user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM fn_group_settlements WHERE recorded_by_user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM fn_group_expenses WHERE created_by = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM fn_groups WHERE created_by = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM users WHERE id = ?", targetUserId);
 
