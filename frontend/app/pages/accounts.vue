@@ -127,6 +127,9 @@
               {{ t.accounts.viewTransactions }} →
             </span>
             <div class="flex items-center gap-1">
+              <UButton size="xs" color="neutral" variant="ghost" @click.stop="openRename(acct)">
+                {{ t.accounts.edit }}
+              </UButton>
               <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
                 Archive
               </UButton>
@@ -173,6 +176,9 @@
               {{ t.accounts.viewTransactions }} →
             </span>
             <div class="flex items-center gap-1">
+              <UButton size="xs" color="neutral" variant="ghost" @click.stop="openRename(acct)">
+                {{ t.accounts.edit }}
+              </UButton>
               <UButton v-if="!acct.archived" size="xs" color="neutral" variant="ghost" @click.stop="archiveAccount(acct)">
                 Archive
               </UButton>
@@ -185,6 +191,58 @@
       </div>
     </div>
     </template>
+
+    <!-- Rename Account Modal -->
+    <ClientOnly>
+      <Teleport to="body">
+        <div
+          v-if="editingAccount"
+          role="dialog"
+          aria-modal="true"
+          :aria-label="t.accounts.renameTitle"
+          class="fixed inset-0 z-[115] flex items-center justify-center p-4"
+        >
+          <div class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]" @click="closeRename" />
+          <form
+            class="relative z-10 w-full max-w-md rounded-2xl bg-white shadow-2xl border border-slate-200 p-5 sm:p-6 space-y-4"
+            @submit.prevent="submitRename"
+          >
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-base font-semibold text-slate-900">{{ t.accounts.renameTitle }}</h3>
+              <button
+                type="button"
+                aria-label="Close"
+                class="w-8 h-8 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-100 cursor-pointer"
+                @click="closeRename"
+              >
+                <svg class="w-4 h-4 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            </div>
+
+            <UFormField :label="t.accounts.accountName" required>
+              <UInput
+                v-model="renameValue"
+                placeholder="e.g. ABA Bank Savings"
+                class="w-full"
+                autofocus
+                required
+              />
+            </UFormField>
+
+            <div class="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
+              <UButton type="button" color="neutral" variant="ghost" class="justify-center" @click="closeRename">
+                {{ t.accounts.cancel }}
+              </UButton>
+              <UButton type="submit" color="primary" class="justify-center" :loading="renaming" :disabled="!renameValue.trim()">
+                {{ t.accounts.renameSave }}
+              </UButton>
+            </div>
+          </form>
+        </div>
+      </Teleport>
+    </ClientOnly>
   </div>
 </template>
 
@@ -205,6 +263,9 @@ const includeArchived = ref(false)
 const showCreate = ref(false)
 const saving = ref(false)
 const errorMsg = ref('')
+const editingAccount = ref<AccountItem | null>(null)
+const renameValue = ref('')
+const renaming = ref(false)
 
 const form = reactive({
   name: '',
@@ -220,6 +281,41 @@ const liabilityAccounts = computed(() => (overview.value?.accounts || []).filter
 
 function openAccountTransactions(acct: AccountItem) {
   navigateTo({ path: '/transactions', query: { accountId: acct.id } })
+}
+
+function openRename(acct: AccountItem) {
+  editingAccount.value = acct
+  renameValue.value = acct.name
+}
+
+function closeRename() {
+  editingAccount.value = null
+  renameValue.value = ''
+}
+
+async function submitRename() {
+  if (!editingAccount.value) return
+  const nextName = renameValue.value.trim()
+  if (!nextName) return
+  renaming.value = true
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/accounts/${editingAccount.value.id}`, {
+      method: 'PATCH',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+      body: { name: nextName },
+    })
+    snackbar.success(t.value.feedback.accountUpdated, nextName)
+    closeRename()
+    await loadAccounts()
+  } catch (err: any) {
+    const msg = err?.data?.detail || 'Failed to update account name.'
+    errorMsg.value = msg
+    snackbar.error(msg)
+  } finally {
+    renaming.value = false
+  }
 }
 
 async function loadAccounts() {

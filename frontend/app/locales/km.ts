@@ -117,6 +117,9 @@ export const km: TranslationSchema = {
     owed: 'ជំពាក់',
     archive: 'ទុកក្នុងប័ណ្ណសារ',
     delete: 'លុប',
+    edit: 'កែឈ្មោះ',
+    renameTitle: 'កែឈ្មោះគណនី',
+    renameSave: 'រក្សាទុកឈ្មោះ',
     viewTransactions: 'មើលប្រតិបត្តិការ',
   },
   transactions: {
@@ -349,6 +352,7 @@ export const km: TranslationSchema = {
     confirmArchiveAccountTitle: 'ទុកគណនីក្នុងបណ្ណសារមែនទេ?',
     confirmArchiveAccountMsg: 'គណនីដែលបានទុកក្នុងបណ្ណសារមិនអាចទទួលប្រតិបត្តិការថ្មីបានទេ ប៉ុន្តែប្រវត្តិចាស់នៅតែត្រូវបានរក្សាទុក។',
     accountCreated: 'បានបង្កើតគណនីដោយជោគជ័យ។',
+    accountUpdated: 'បានកែឈ្មោះគណនីដោយជោគជ័យ។',
     accountArchived: 'បានទុកគណនីក្នុងបណ្ណសារ។',
     accountDeleted: 'បានលុបគណនីដោយជោគជ័យ។',
     // Categories

@@ -115,6 +115,9 @@ export const en = {
     owed: 'owed',
     archive: 'Archive',
     delete: 'Delete',
+    edit: 'Edit',
+    renameTitle: 'Rename Account',
+    renameSave: 'Save Name',
     viewTransactions: 'View transactions',
   },
   transactions: {
@@ -347,6 +350,7 @@ export const en = {
     confirmArchiveAccountTitle: 'Archive Account?',
     confirmArchiveAccountMsg: 'Archived accounts cannot receive new transactions, but historical records are preserved.',
     accountCreated: 'Account created successfully.',
+    accountUpdated: 'Account name updated.',
     accountArchived: 'Account archived.',
     accountDeleted: 'Account deleted successfully.',
     // Categories
