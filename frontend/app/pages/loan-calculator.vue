@@ -12,9 +12,11 @@
         <UButton color="neutral" variant="outline" size="sm" @click="exportScheduleCsv">
           {{ t.loan.exportCsv }}
         </UButton>
-        <NuxtLink v-if="auth.isAuthenticated" to="/recurring">
-          <UButton color="primary" size="sm">{{ t.loan.schedulePayment }}</UButton>
-        </NuxtLink>
+        <ClientOnly>
+          <NuxtLink v-if="auth.isAuthenticated" to="/recurring">
+            <UButton color="primary" size="sm">{{ t.loan.schedulePayment }}</UButton>
+          </NuxtLink>
+        </ClientOnly>
       </div>
     </div>
 
