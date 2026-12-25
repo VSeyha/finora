@@ -7,6 +7,7 @@ import com.finora.common.error.FinoraException;
 import com.finora.common.security.JwtService;
 import com.finora.user.User;
 import com.finora.user.UserRepository;
+import com.finora.user.UserRole;
 import com.finora.user.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ class AuthServiceTest {
     @Mock private CurrencyRepository currencyRepository;
     @Mock private RefreshTokenRepository refreshTokenRepository;
     @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Mock private UserInviteRepository userInviteRepository;
     @Mock private DefaultCategorySeeder defaultCategorySeeder;
 
     private PasswordEncoder passwordEncoder;
@@ -53,6 +55,7 @@ class AuthServiceTest {
                 currencyRepository,
                 refreshTokenRepository,
                 passwordResetTokenRepository,
+                userInviteRepository,
                 defaultCategorySeeder,
                 passwordEncoder,
                 jwtService,
@@ -63,29 +66,86 @@ class AuthServiceTest {
     }
 
     @Test
-    void registerHashesPasswordSeedsCategoriesAndIssuesTokens() {
-        var req = new AuthDtos.RegisterRequest("Seyha Vet", "Seyha@Finora.app", "StrongPass1", "StrongPass1", "USD");
+    void registerWithValidInviteActivatesUserImmediatelyAndMarksInviteUsed() {
+        String rawInvite = "invite-secret-token-123";
+        UserInvite invite = new UserInvite();
+        invite.setId(UUID.randomUUID());
+        invite.setTokenHash(AuthService.sha256Hex(rawInvite));
+        invite.setEmail("seyha@finora.app");
+        invite.setRole(UserRole.USER);
+        invite.setExpiresAt(Instant.now().plusSeconds(3600));
+
+        var req = new AuthDtos.RegisterRequest(
+                "Seyha Vet", "Seyha@Finora.app", "StrongPass1", "StrongPass1", "USD", rawInvite, null
+        );
         when(userRepository.existsByEmailIgnoreCase("seyha@finora.app")).thenReturn(false);
         when(currencyRepository.existsByCodeAndActiveTrue("USD")).thenReturn(true);
+        when(userInviteRepository.findByTokenHash(AuthService.sha256Hex(rawInvite))).thenReturn(Optional.of(invite));
         when(userRepository.save(any(User.class))).thenAnswer(inv -> {
             User u = inv.getArgument(0);
             u.setId(UUID.randomUUID());
             return u;
         });
 
-        AuthService.SessionResult result = authService.register(req);
+        AuthService.RegisterResult result = authService.register(req);
 
-        assertThat(result.response().accessToken()).isNotBlank();
+        assertThat(result.response().status()).isEqualTo("ACTIVE");
+        assertThat(result.response().auth()).isNotNull();
+        assertThat(result.response().auth().accessToken()).isNotBlank();
         assertThat(result.rawRefreshToken()).isNotBlank();
-        assertThat(result.response().user().email()).isEqualTo("seyha@finora.app");
-        assertThat(jwtService.parseAccessToken(result.response().accessToken())).isPresent();
-        verify(defaultCategorySeeder).seedForUser(result.response().user().id());
+        assertThat(invite.getUsedAt()).isNotNull();
+        assertThat(jwtService.parseAccessToken(result.response().auth().accessToken())).isPresent();
+        verify(defaultCategorySeeder).seedForUser(result.response().auth().user().id());
         verify(refreshTokenRepository).save(any(RefreshToken.class));
+        verify(userInviteRepository).save(invite);
+    }
+
+    @Test
+    void registerWithoutInviteCreatesPendingAccessRequestWithoutSession() {
+        var req = new AuthDtos.RegisterRequest(
+                "Dara Sok", "dara@finora.app", "StrongPass1", "StrongPass1", "KHR", null, "Team member request"
+        );
+        when(userRepository.existsByEmailIgnoreCase("dara@finora.app")).thenReturn(false);
+        when(currencyRepository.existsByCodeAndActiveTrue("KHR")).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        AuthService.RegisterResult result = authService.register(req);
+
+        assertThat(result.response().status()).isEqualTo("PENDING");
+        assertThat(result.response().auth()).isNull();
+        assertThat(result.rawRefreshToken()).isNull();
+        verify(refreshTokenRepository, never()).save(any());
+        verify(defaultCategorySeeder).seedForUser(any(UUID.class));
+    }
+
+    @Test
+    void registerRejectsExpiredInvite() {
+        String rawInvite = "expired-invite-token";
+        UserInvite invite = new UserInvite();
+        invite.setTokenHash(AuthService.sha256Hex(rawInvite));
+        invite.setRole(UserRole.USER);
+        invite.setExpiresAt(Instant.now().minusSeconds(60));
+
+        var req = new AuthDtos.RegisterRequest(
+                "Seyha Vet", "new@finora.app", "StrongPass1", "StrongPass1", "USD", rawInvite, null
+        );
+        when(userRepository.existsByEmailIgnoreCase("new@finora.app")).thenReturn(false);
+        when(currencyRepository.existsByCodeAndActiveTrue("USD")).thenReturn(true);
+        when(userInviteRepository.findByTokenHash(AuthService.sha256Hex(rawInvite))).thenReturn(Optional.of(invite));
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void registerRejectsDuplicateEmail() {
-        var req = new AuthDtos.RegisterRequest("Seyha Vet", "dup@finora.app", "StrongPass1", "StrongPass1", "USD");
+        var req = new AuthDtos.RegisterRequest("Seyha Vet", "dup@finora.app", "StrongPass1", "StrongPass1", "USD", null, null);
         when(userRepository.existsByEmailIgnoreCase("dup@finora.app")).thenReturn(true);
 
         assertThatThrownBy(() -> authService.register(req))
@@ -96,7 +156,7 @@ class AuthServiceTest {
 
     @Test
     void registerRejectsPasswordMismatch() {
-        var req = new AuthDtos.RegisterRequest("Seyha Vet", "new@finora.app", "StrongPass1", "Different1", "USD");
+        var req = new AuthDtos.RegisterRequest("Seyha Vet", "new@finora.app", "StrongPass1", "Different1", "USD", null, null);
 
         assertThatThrownBy(() -> authService.register(req))
                 .isInstanceOf(FinoraException.class)
@@ -117,6 +177,21 @@ class AuthServiceTest {
                 .isInstanceOf(FinoraException.class)
                 .extracting(e -> ((FinoraException) e).getStatus())
                 .isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    @Test
+    void loginRejectsPendingUserWithForbidden() {
+        User u = new User();
+        u.setId(UUID.randomUUID());
+        u.setEmail("pending@finora.app");
+        u.setPasswordHash(passwordEncoder.encode("CorrectPass1"));
+        u.setStatus(UserStatus.PENDING);
+        when(userRepository.findByEmailIgnoreCase("pending@finora.app")).thenReturn(Optional.of(u));
+
+        assertThatThrownBy(() -> authService.login(new AuthDtos.LoginRequest("pending@finora.app", "CorrectPass1")))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test

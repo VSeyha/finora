@@ -1,5 +1,6 @@
 package com.finora.admin;
 
+import com.finora.auth.UserInvite;
 import com.finora.user.User;
 import com.finora.user.UserRole;
 import com.finora.user.UserStatus;
@@ -23,6 +24,7 @@ public final class AdminUserDtos {
             String email,
             UserRole role,
             UserStatus status,
+            String requestNote,
             String baseCurrencyCode,
             String preferredLanguage,
             String timezone,
@@ -36,6 +38,7 @@ public final class AdminUserDtos {
                     u.getEmail(),
                     u.getRole(),
                     u.getStatus(),
+                    u.getRequestNote(),
                     u.getBaseCurrencyCode(),
                     u.getPreferredLanguage(),
                     u.getTimezone(),
@@ -48,6 +51,7 @@ public final class AdminUserDtos {
     public record AdminUsersPageResponse(
             long totalUsers,
             long activeUsers,
+            long pendingUsers,
             long deactivatedUsers,
             long adminUsers,
             List<AdminUserSummary> content,
@@ -71,4 +75,42 @@ public final class AdminUserDtos {
     public record UpdateUserStatusRequest(@NotNull UserStatus status) {}
 
     public record UpdateUserRoleRequest(@NotNull UserRole role) {}
+
+    public record CreateInviteRequest(
+            @Email(message = "Email must be valid") @Size(max = 255) String email,
+            UserRole role,
+            @Min(1) @Max(720) Integer expiresInHours,
+            @Size(max = 255) String note
+    ) {}
+
+    public record InviteSummary(
+            UUID id,
+            String email,
+            UserRole role,
+            String note,
+            String status,
+            Instant expiresAt,
+            Instant usedAt,
+            Instant revokedAt,
+            Instant createdAt
+    ) {
+        public static InviteSummary from(UserInvite inv) {
+            return new InviteSummary(
+                    inv.getId(),
+                    inv.getEmail(),
+                    inv.getRole(),
+                    inv.getNote(),
+                    inv.computeStatus(),
+                    inv.getExpiresAt(),
+                    inv.getUsedAt(),
+                    inv.getRevokedAt(),
+                    inv.getCreatedAt()
+            );
+        }
+    }
+
+    public record CreatedInviteResponse(
+            String inviteToken,
+            InviteSummary invite
+    ) {}
 }

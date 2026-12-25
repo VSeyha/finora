@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
+import java.time.Instant;
 import java.util.UUID;
 
 public final class AuthDtos {
@@ -33,7 +34,27 @@ public final class AuthDtos {
             String passwordConfirmation,
 
             @Size(min = 3, max = 3, message = "Base currency must be a 3-letter ISO 4217 code")
-            String baseCurrencyCode
+            String baseCurrencyCode,
+
+            @Size(max = 128)
+            String inviteToken,
+
+            @Size(max = 300, message = "Request note must be at most 300 characters")
+            String requestNote
+    ) {}
+
+    public record RegisterResponse(
+            String status,
+            String message,
+            AuthResponse auth
+    ) {}
+
+    public record InviteValidationResponse(
+            boolean valid,
+            String email,
+            String role,
+            Instant expiresAt,
+            String message
     ) {}
 
     public record LoginRequest(

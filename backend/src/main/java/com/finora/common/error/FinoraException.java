@@ -33,6 +33,10 @@ public class FinoraException extends RuntimeException {
         return new FinoraException(HttpStatus.UNAUTHORIZED, code, message);
     }
 
+    public static FinoraException forbidden(String code, String message) {
+        return new FinoraException(HttpStatus.FORBIDDEN, code, message);
+    }
+
     public static FinoraException notFound(String code, String message) {
         return new FinoraException(HttpStatus.NOT_FOUND, code, message);
     }

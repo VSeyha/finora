@@ -7,6 +7,7 @@ import com.finora.common.error.FinoraException;
 import com.finora.common.security.JwtService;
 import com.finora.user.User;
 import com.finora.user.UserRepository;
+import com.finora.user.UserRole;
 import com.finora.user.UserStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,6 +38,7 @@ public class AuthService {
     private final CurrencyRepository currencyRepository;
     private final RefreshTokenRepository refreshTokenRepository;
     private final PasswordResetTokenRepository passwordResetTokenRepository;
+    private final UserInviteRepository userInviteRepository;
     private final DefaultCategorySeeder defaultCategorySeeder;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
@@ -49,6 +51,7 @@ public class AuthService {
             CurrencyRepository currencyRepository,
             RefreshTokenRepository refreshTokenRepository,
             PasswordResetTokenRepository passwordResetTokenRepository,
+            UserInviteRepository userInviteRepository,
             DefaultCategorySeeder defaultCategorySeeder,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
@@ -60,6 +63,7 @@ public class AuthService {
         this.currencyRepository = currencyRepository;
         this.refreshTokenRepository = refreshTokenRepository;
         this.passwordResetTokenRepository = passwordResetTokenRepository;
+        this.userInviteRepository = userInviteRepository;
         this.defaultCategorySeeder = defaultCategorySeeder;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -69,9 +73,38 @@ public class AuthService {
     }
 
     public record SessionResult(AuthDtos.AuthResponse response, String rawRefreshToken) {}
+    public record RegisterResult(AuthDtos.RegisterResponse response, String rawRefreshToken) {}
+
+    @Transactional(readOnly = true)
+    public AuthDtos.InviteValidationResponse validateInvite(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return new AuthDtos.InviteValidationResponse(false, null, null, null, "Invite link is missing.");
+        }
+        Optional<UserInvite> maybeInvite = userInviteRepository.findByTokenHash(sha256Hex(rawToken.trim()));
+        if (maybeInvite.isEmpty()) {
+            return new AuthDtos.InviteValidationResponse(false, null, null, null, "Invite link is invalid.");
+        }
+        UserInvite invite = maybeInvite.get();
+        if (invite.getUsedAt() != null) {
+            return new AuthDtos.InviteValidationResponse(false, null, null, invite.getExpiresAt(), "This invite link has already been used.");
+        }
+        if (invite.getRevokedAt() != null) {
+            return new AuthDtos.InviteValidationResponse(false, null, null, invite.getExpiresAt(), "This invite link has been revoked.");
+        }
+        if (!invite.getExpiresAt().isAfter(Instant.now())) {
+            return new AuthDtos.InviteValidationResponse(false, null, null, invite.getExpiresAt(), "This invite link has expired.");
+        }
+        return new AuthDtos.InviteValidationResponse(
+                true,
+                invite.getEmail(),
+                invite.getRole().name(),
+                invite.getExpiresAt(),
+                "Valid invite link."
+        );
+    }
 
     @Transactional
-    public SessionResult register(AuthDtos.RegisterRequest request) {
+    public RegisterResult register(AuthDtos.RegisterRequest request) {
         if (!request.password().equals(request.passwordConfirmation())) {
             throw FinoraException.badRequest("password-mismatch", "Password and password confirmation do not match.");
         }
@@ -88,17 +121,64 @@ public class AuthService {
             throw FinoraException.badRequest("invalid-currency", "Unsupported base currency: " + baseCurrency);
         }
 
+        boolean hasInvite = request.inviteToken() != null && !request.inviteToken().isBlank();
+        UserInvite invite = null;
+        if (hasInvite) {
+            invite = userInviteRepository.findByTokenHash(sha256Hex(request.inviteToken().trim()))
+                    .orElseThrow(() -> FinoraException.badRequest("invalid-invite", "Invite link is invalid or expired."));
+            if (!invite.isUsable()) {
+                throw FinoraException.badRequest("invalid-invite", "Invite link is expired, revoked, or already used.");
+            }
+            if (invite.getEmail() != null && !invite.getEmail().isBlank()
+                    && !invite.getEmail().trim().equalsIgnoreCase(normalizedEmail)) {
+                throw FinoraException.badRequest(
+                        "invite-email-mismatch",
+                        "This invite link is restricted to " + invite.getEmail() + "."
+                );
+            }
+        }
+
         User user = new User();
         user.setFullName(request.fullName().trim());
         user.setEmail(normalizedEmail);
         user.setPasswordHash(passwordEncoder.encode(request.password()));
         user.setBaseCurrencyCode(baseCurrency);
-        user.setStatus(UserStatus.ACTIVE);
-        user = userRepository.save(user);
 
+        if (invite != null) {
+            // Option 2: Valid admin invite activates the account immediately
+            user.setRole(invite.getRole());
+            user.setStatus(UserStatus.ACTIVE);
+            user = userRepository.save(user);
+
+            invite.setUsedAt(Instant.now());
+            invite.setUsedBy(user.getId());
+            userInviteRepository.save(invite);
+
+            defaultCategorySeeder.seedForUser(user.getId());
+            SessionResult session = issueSession(user);
+            return new RegisterResult(
+                    new AuthDtos.RegisterResponse(UserStatus.ACTIVE.name(), "Account created via invite.", session.response()),
+                    session.rawRefreshToken()
+            );
+        }
+
+        // Option 3: No invite token -> create PENDING access request awaiting admin approval
+        user.setRole(UserRole.USER);
+        user.setStatus(UserStatus.PENDING);
+        if (request.requestNote() != null && !request.requestNote().isBlank()) {
+            user.setRequestNote(request.requestNote().trim());
+        }
+        user = userRepository.save(user);
         defaultCategorySeeder.seedForUser(user.getId());
 
-        return issueSession(user);
+        return new RegisterResult(
+                new AuthDtos.RegisterResponse(
+                        UserStatus.PENDING.name(),
+                        "Your access request has been submitted and is waiting for administrator approval.",
+                        null
+                ),
+                null
+        );
     }
 
     @Transactional
@@ -107,12 +187,18 @@ public class AuthService {
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .orElseThrow(() -> FinoraException.unauthorized("invalid-credentials", "Invalid email or password."));
 
-        if (user.getStatus() != UserStatus.ACTIVE) {
-            throw FinoraException.unauthorized("account-deactivated", "This account has been deactivated.");
-        }
-
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw FinoraException.unauthorized("invalid-credentials", "Invalid email or password.");
+        }
+
+        if (user.getStatus() == UserStatus.PENDING) {
+            throw FinoraException.forbidden("account-pending", "Your account is pending administrator approval.");
+        }
+        if (user.getStatus() == UserStatus.REJECTED) {
+            throw FinoraException.forbidden("account-rejected", "Your access request was declined by an administrator.");
+        }
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw FinoraException.unauthorized("account-deactivated", "This account has been deactivated.");
         }
 
         return issueSession(user);
@@ -247,13 +333,13 @@ public class AuthService {
         }
     }
 
-    private static String generateOpaqueToken() {
+    public static String generateOpaqueToken() {
         byte[] bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    static String sha256Hex(String value) {
+    public static String sha256Hex(String value) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
             byte[] digest = md.digest(value.getBytes(StandardCharsets.UTF_8));

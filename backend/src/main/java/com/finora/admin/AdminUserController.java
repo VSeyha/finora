@@ -41,6 +41,22 @@ public class AdminUserController {
                 .body(adminUserService.createUser(admin.id(), request));
     }
 
+    @PostMapping("/{id}/approve")
+    public AdminUserDtos.AdminUserSummary approveUser(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID id
+    ) {
+        return adminUserService.approveUser(admin.id(), id);
+    }
+
+    @PostMapping("/{id}/reject")
+    public AdminUserDtos.AdminUserSummary rejectUser(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID id
+    ) {
+        return adminUserService.rejectUser(admin.id(), id);
+    }
+
     @PatchMapping("/{id}/status")
     public AdminUserDtos.AdminUserSummary updateStatus(
             @AuthenticationPrincipal AuthenticatedUser admin,

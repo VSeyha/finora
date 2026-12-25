@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia'
-import type { AuthResponse, AuthUser, UserProfile } from '~/types/auth'
+import type { AuthResponse, AuthUser, RegisterResponse, UserProfile } from '~/types/auth'
 
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
@@ -24,16 +24,20 @@ export const useAuthStore = defineStore('auth', () => {
     password: string
     passwordConfirmation: string
     baseCurrencyCode: string
-  }) {
+    inviteToken?: string | null
+    requestNote?: string | null
+  }): Promise<RegisterResponse> {
     loading.value = true
     try {
-      const res = await $fetch<AuthResponse>(`${apiBase()}/auth/register`, {
+      const res = await $fetch<RegisterResponse>(`${apiBase()}/auth/register`, {
         method: 'POST',
         body: payload,
         credentials: 'include',
       })
-      accessToken.value = res.accessToken
-      user.value = res.user
+      if (res.status === 'ACTIVE' && res.auth) {
+        accessToken.value = res.auth.accessToken
+        user.value = res.auth.user
+      }
       return res
     } finally {
       loading.value = false

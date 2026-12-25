@@ -100,4 +100,45 @@ class AdminUserServiceTest {
                 .extracting(e -> ((FinoraException) e).getStatus())
                 .isEqualTo(HttpStatus.CONFLICT);
     }
+
+    @Test
+    void approveUserActivatesPendingAccountAndAudits() {
+        UUID adminId = UUID.randomUUID();
+        UUID pendingId = UUID.randomUUID();
+        User pending = new User();
+        pending.setId(pendingId);
+        pending.setFullName("Pending User");
+        pending.setEmail("pending@finora.app");
+        pending.setRole(UserRole.USER);
+        pending.setStatus(UserStatus.PENDING);
+
+        when(userRepository.findById(pendingId)).thenReturn(Optional.of(pending));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var res = service.approveUser(adminId, pendingId);
+
+        assertThat(res.status()).isEqualTo(UserStatus.ACTIVE);
+        verify(auditService).record(eq(adminId), eq("USER"), eq(pendingId), eq("ADMIN_APPROVE_USER"), anyMap(), anyMap());
+    }
+
+    @Test
+    void rejectUserDeclinesPendingAccountAndRevokesTokens() {
+        UUID adminId = UUID.randomUUID();
+        UUID pendingId = UUID.randomUUID();
+        User pending = new User();
+        pending.setId(pendingId);
+        pending.setFullName("Pending User");
+        pending.setEmail("pending@finora.app");
+        pending.setRole(UserRole.USER);
+        pending.setStatus(UserStatus.PENDING);
+
+        when(userRepository.findById(pendingId)).thenReturn(Optional.of(pending));
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var res = service.rejectUser(adminId, pendingId);
+
+        assertThat(res.status()).isEqualTo(UserStatus.REJECTED);
+        verify(refreshTokenRepository).revokeAllByUserId(eq(pendingId), any());
+        verify(auditService).record(eq(adminId), eq("USER"), eq(pendingId), eq("ADMIN_REJECT_USER"), anyMap(), anyMap());
+    }
 }

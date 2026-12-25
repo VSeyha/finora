@@ -83,12 +83,14 @@ public class AdminUserService {
         Page<User> result = userRepository.findAll(spec, pageable);
         long totalUsers = userRepository.count();
         long activeUsers = userRepository.countByStatus(UserStatus.ACTIVE);
+        long pendingUsers = userRepository.countByStatus(UserStatus.PENDING);
         long deactivatedUsers = userRepository.countByStatus(UserStatus.DEACTIVATED);
         long adminUsers = userRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE);
 
         return new AdminUserDtos.AdminUsersPageResponse(
                 totalUsers,
                 activeUsers,
+                pendingUsers,
                 deactivatedUsers,
                 adminUsers,
                 result.getContent().stream().map(AdminUserDtos.AdminUserSummary::from).toList(),
@@ -129,6 +131,43 @@ public class AdminUserService {
                 "role", user.getRole().name()
         ));
         return AdminUserDtos.AdminUserSummary.from(user);
+    }
+
+    @Transactional
+    public AdminUserDtos.AdminUserSummary approveUser(UUID adminId, UUID targetUserId) {
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> FinoraException.notFound("user-not-found", "User account not found."));
+        if (target.getStatus() == UserStatus.ACTIVE) {
+            return AdminUserDtos.AdminUserSummary.from(target);
+        }
+        UserStatus previous = target.getStatus();
+        target.setStatus(UserStatus.ACTIVE);
+        target.setDeactivatedAt(null);
+        target = userRepository.save(target);
+
+        auditService.record(adminId, "USER", targetUserId, "ADMIN_APPROVE_USER",
+                Map.of("status", previous.name()),
+                Map.of("status", UserStatus.ACTIVE.name()));
+        return AdminUserDtos.AdminUserSummary.from(target);
+    }
+
+    @Transactional
+    public AdminUserDtos.AdminUserSummary rejectUser(UUID adminId, UUID targetUserId) {
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> FinoraException.notFound("user-not-found", "User account not found."));
+        if (adminId.equals(targetUserId)) {
+            throw FinoraException.conflict("cannot-reject-self", "You cannot reject your own admin account.");
+        }
+        UserStatus previous = target.getStatus();
+        target.setStatus(UserStatus.REJECTED);
+        target.setDeactivatedAt(Instant.now());
+        target = userRepository.save(target);
+        refreshTokenRepository.revokeAllByUserId(targetUserId, Instant.now());
+
+        auditService.record(adminId, "USER", targetUserId, "ADMIN_REJECT_USER",
+                Map.of("status", previous.name()),
+                Map.of("status", UserStatus.REJECTED.name()));
+        return AdminUserDtos.AdminUserSummary.from(target);
     }
 
     @Transactional

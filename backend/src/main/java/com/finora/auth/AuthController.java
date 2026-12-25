@@ -28,14 +28,22 @@ public class AuthController {
         this.securityProperties = securityProperties;
     }
 
+    @GetMapping("/invites/{token}")
+    public AuthDtos.InviteValidationResponse validateInvite(@PathVariable String token) {
+        return authService.validateInvite(token);
+    }
+
     @PostMapping("/register")
-    public ResponseEntity<AuthDtos.AuthResponse> register(
+    public ResponseEntity<AuthDtos.RegisterResponse> register(
             @Valid @RequestBody AuthDtos.RegisterRequest request,
             HttpServletResponse response
     ) {
-        AuthService.SessionResult result = authService.register(request);
-        setRefreshCookie(response, result.rawRefreshToken());
-        return ResponseEntity.status(HttpStatus.CREATED).body(result.response());
+        AuthService.RegisterResult result = authService.register(request);
+        if (result.rawRefreshToken() != null) {
+            setRefreshCookie(response, result.rawRefreshToken());
+            return ResponseEntity.status(HttpStatus.CREATED).body(result.response());
+        }
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(result.response());
     }
 
     @PostMapping("/login")

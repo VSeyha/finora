@@ -50,6 +50,9 @@ public class User {
     @Column(name = "status", length = 20, nullable = false)
     private UserStatus status = UserStatus.ACTIVE;
 
+    @Column(name = "request_note", length = 300)
+    private String requestNote;
+
     @Column(name = "deactivated_at")
     private Instant deactivatedAt;
 
@@ -106,6 +109,9 @@ public class User {
 
     public UserStatus getStatus() { return status; }
     public void setStatus(UserStatus status) { this.status = status; }
+
+    public String getRequestNote() { return requestNote; }
+    public void setRequestNote(String requestNote) { this.requestNote = requestNote; }
 
     public Instant getDeactivatedAt() { return deactivatedAt; }
     public void setDeactivatedAt(Instant deactivatedAt) { this.deactivatedAt = deactivatedAt; }
