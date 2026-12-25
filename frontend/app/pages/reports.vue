@@ -28,6 +28,9 @@
       <UButton color="primary" variant="soft" class="w-full sm:w-auto justify-center" @click="loadReports">Apply Period</UButton>
     </div>
 
+    <PageSkeleton v-if="loading" variant="reports" />
+
+    <template v-else>
     <!-- Cash Flow Summary Strip -->
     <div v-if="cashFlow" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs">
@@ -96,6 +99,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -114,6 +118,7 @@ const today = now.toISOString().slice(0, 10)
 
 const fromDate = ref(sixMonthsAgo)
 const toDate = ref(today)
+const loading = ref(true)
 const exporting = ref(false)
 
 const cashFlow = ref<CashFlowReport | null>(null)
@@ -137,16 +142,21 @@ const cashFlowChartOption = computed(() => {
 })
 
 async function loadReports() {
-  const q = `fromDate=${fromDate.value}&toDate=${toDate.value}`
-  const opts = { headers: auth.authHeaders(), credentials: 'include' as const }
-  const [cf, inc, exp] = await Promise.all([
-    $fetch<CashFlowReport>(`${config.public.apiBase}/reports/cash-flow?${q}`, opts),
-    $fetch<CategoryReport>(`${config.public.apiBase}/reports/income?${q}`, opts),
-    $fetch<CategoryReport>(`${config.public.apiBase}/reports/expenses?${q}`, opts),
-  ])
-  cashFlow.value = cf
-  incomeReport.value = inc
-  expenseReport.value = exp
+  loading.value = true
+  try {
+    const q = `fromDate=${fromDate.value}&toDate=${toDate.value}`
+    const opts = { headers: auth.authHeaders(), credentials: 'include' as const }
+    const [cf, inc, exp] = await Promise.all([
+      $fetch<CashFlowReport>(`${config.public.apiBase}/reports/cash-flow?${q}`, opts),
+      $fetch<CategoryReport>(`${config.public.apiBase}/reports/income?${q}`, opts),
+      $fetch<CategoryReport>(`${config.public.apiBase}/reports/expenses?${q}`, opts),
+    ])
+    cashFlow.value = cf
+    incomeReport.value = inc
+    expenseReport.value = exp
+  } finally {
+    loading.value = false
+  }
 }
 
 async function downloadExport(format: 'CSV' | 'PDF') {

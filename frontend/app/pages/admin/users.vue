@@ -28,7 +28,13 @@
       </div>
 
       <!-- KPI Summary Strip (2x2 mobile, 4-col desktop) -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div v-if="loading && pageData.totalUsers === 0" class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 animate-pulse">
+        <div v-for="i in 4" :key="i" class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-2">
+          <div class="h-3 w-20 rounded bg-slate-200" />
+          <div class="h-7 w-12 rounded bg-slate-200" />
+        </div>
+      </div>
+      <div v-else class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-1">
           <div class="text-xs font-medium text-slate-500">{{ t.admin.totalUsers }}</div>
           <div class="text-2xl font-bold text-slate-900">{{ pageData.totalUsers }}</div>
@@ -89,8 +95,9 @@
         <UButton color="neutral" variant="outline" class="justify-center" @click="loadUsers(0)">{{ t.admin.filter }}</UButton>
       </div>
 
-      <!-- Users List: Mobile Cards (< md) + Desktop Table (md+) -->
-      <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+      <!-- Users List: Skeleton or Mobile Cards (< md) + Desktop Table (md+) -->
+      <PageSkeleton v-if="loading" variant="table" />
+      <div v-else class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
         <!-- Mobile Card List -->
         <div class="md:hidden divide-y divide-slate-100">
           <div v-if="pageData.content.length === 0" class="p-8 text-center text-sm text-slate-500">
@@ -225,6 +232,7 @@ const pageData = ref<AdminUsersPage>({
 })
 
 const filters = reactive({ q: '', status: '', role: '' })
+const loading = ref(true)
 const showCreate = ref(false)
 const saving = ref(false)
 const errorMsg = ref('')
@@ -243,7 +251,11 @@ function formatDate(iso: string) {
 }
 
 async function loadUsers(page = 0) {
-  if (auth.user?.role !== 'ADMIN') return
+  if (auth.user?.role !== 'ADMIN') {
+    loading.value = false
+    return
+  }
+  loading.value = true
   errorMsg.value = ''
   const params = new URLSearchParams({ page: String(page), size: '20' })
   if (filters.q) params.set('q', filters.q)
@@ -257,6 +269,8 @@ async function loadUsers(page = 0) {
     )
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load user accounts.'
+  } finally {
+    loading.value = false
   }
 }
 

@@ -37,7 +37,9 @@
     </div>
 
     <!-- Notifications List -->
-    <div class="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 shadow-xs">
+    <PageSkeleton v-if="loading" variant="list" />
+
+    <div v-else class="bg-white border border-slate-200 rounded-xl divide-y divide-slate-100 shadow-xs">
       <div v-if="pageData.content.length === 0" class="p-10 text-center text-sm text-slate-500">
         {{ t.notifications.empty }}
       </div>
@@ -77,14 +79,20 @@ const pageData = ref<NotificationsPage>({
   content: [], unreadCount: 0, page: 0, size: 20, totalElements: 0, totalPages: 0,
 })
 const prefs = ref<NotificationPreferences | null>(null)
+const loading = ref(true)
 
 async function loadData() {
-  const [notifs, p] = await Promise.all([
-    $fetch<NotificationsPage>(`${config.public.apiBase}/notifications`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<NotificationPreferences>(`${config.public.apiBase}/notifications/preferences`, { headers: auth.authHeaders(), credentials: 'include' }),
-  ])
-  pageData.value = notifs
-  prefs.value = p
+  loading.value = true
+  try {
+    const [notifs, p] = await Promise.all([
+      $fetch<NotificationsPage>(`${config.public.apiBase}/notifications`, { headers: auth.authHeaders(), credentials: 'include' }),
+      $fetch<NotificationPreferences>(`${config.public.apiBase}/notifications/preferences`, { headers: auth.authHeaders(), credentials: 'include' }),
+    ])
+    pageData.value = notifs
+    prefs.value = p
+  } finally {
+    loading.value = false
+  }
 }
 
 async function markRead(id: string) {

@@ -11,6 +11,9 @@
       {{ savedMsg }}
     </div>
 
+    <PageSkeleton v-if="loading" variant="settings" />
+
+    <template v-else>
     <div class="bg-white border border-slate-200 rounded-xl p-6 space-y-4">
       <h2 class="font-semibold text-slate-900">{{ t.settings.preferencesTitle }}</h2>
       <form class="grid grid-cols-1 sm:grid-cols-2 gap-4" @submit.prevent="savePreferences">
@@ -64,6 +67,7 @@
         {{ t.settings.downloadJson }}
       </UButton>
     </div>
+    </template>
   </div>
 </template>
 
@@ -78,6 +82,7 @@ const { locale, t, setLocale } = useI18n()
 const snackbar = useSnackbar()
 
 const selectedLang = ref<LocaleCode>(locale.value)
+const loading = ref(true)
 const saving = ref(false)
 const exporting = ref(false)
 const savedMsg = ref('')
@@ -98,6 +103,7 @@ async function onLanguageChange() {
 }
 
 onMounted(async () => {
+  loading.value = true
   try {
     const profile = await auth.fetchProfile()
     prefs.baseCurrencyCode = profile.baseCurrencyCode
@@ -110,6 +116,8 @@ onMounted(async () => {
     }
   } catch {
     // handled by auth middleware
+  } finally {
+    loading.value = false
   }
 })
 

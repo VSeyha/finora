@@ -66,7 +66,9 @@
       </UButton>
     </div>
 
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+    <PageSkeleton v-if="loading" variant="categories" />
+
+    <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
       <div
         v-for="cat in displayedCategories"
         :key="cat.id"
@@ -103,6 +105,7 @@ const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 
 const categories = ref<CategoryItem[]>([])
+const loading = ref(true)
 const activeTab = ref<CategoryType>('EXPENSE')
 const showCreate = ref(false)
 const saving = ref(false)
@@ -122,6 +125,7 @@ const displayedCategories = computed(() =>
 )
 
 async function loadCategories() {
+  loading.value = true
   errorMsg.value = ''
   try {
     categories.value = await $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, {
@@ -130,6 +134,8 @@ async function loadCategories() {
     })
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load categories.'
+  } finally {
+    loading.value = false
   }
 }
 

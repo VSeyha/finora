@@ -138,8 +138,9 @@
       </div>
     </div>
 
-    <!-- Transactions List: Mobile Cards (< md) + Desktop Table (md+) -->
-    <div class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
+    <!-- Transactions List: Skeleton or Mobile Cards (< md) + Desktop Table (md+) -->
+    <PageSkeleton v-if="loading" variant="table" />
+    <div v-else class="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-xs">
       <!-- Mobile Card View -->
       <div class="md:hidden divide-y divide-slate-100">
         <div v-if="pageData.content.length === 0" class="p-8 text-center text-sm text-slate-500">
@@ -259,6 +260,7 @@ const pageData = ref<PageResponse<TransactionItem>>({
 })
 
 const showForm = ref(false)
+const loading = ref(true)
 const mode = ref<'EXPENSE' | 'INCOME' | 'TRANSFER'>('EXPENSE')
 const saving = ref(false)
 const errorMsg = ref('')
@@ -307,17 +309,22 @@ async function loadReferenceData() {
 }
 
 async function loadTransactions(page = 0) {
-  const params = new URLSearchParams({ page: String(page), size: '20' })
-  if (filters.q) params.set('q', filters.q)
-  if (filters.type) params.set('type', filters.type)
-  if (filters.accountId) params.set('accountId', filters.accountId)
-  if (filters.fromDate) params.set('fromDate', filters.fromDate)
-  if (filters.toDate) params.set('toDate', filters.toDate)
+  loading.value = true
+  try {
+    const params = new URLSearchParams({ page: String(page), size: '20' })
+    if (filters.q) params.set('q', filters.q)
+    if (filters.type) params.set('type', filters.type)
+    if (filters.accountId) params.set('accountId', filters.accountId)
+    if (filters.fromDate) params.set('fromDate', filters.fromDate)
+    if (filters.toDate) params.set('toDate', filters.toDate)
 
-  pageData.value = await $fetch<PageResponse<TransactionItem>>(
-    `${config.public.apiBase}/transactions?${params.toString()}`,
-    { headers: auth.authHeaders(), credentials: 'include' },
-  )
+    pageData.value = await $fetch<PageResponse<TransactionItem>>(
+      `${config.public.apiBase}/transactions?${params.toString()}`,
+      { headers: auth.authHeaders(), credentials: 'include' },
+    )
+  } finally {
+    loading.value = false
+  }
 }
 
 async function fetchTransferRate() {

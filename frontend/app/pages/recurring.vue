@@ -80,7 +80,9 @@
     </div>
 
     <!-- Rules List -->
-    <div v-if="rules.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+    <PageSkeleton v-if="loading" variant="list" />
+
+    <div v-else-if="rules.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
       No recurring rules configured yet. Click <strong>+ New Recurring Rule</strong> to schedule your first automated transaction.
     </div>
 
@@ -178,6 +180,7 @@ const expandedRuleId = ref<string | null>(null)
 const executions = ref<RecurringExecutionItem[]>([])
 
 const showCreate = ref(false)
+const loading = ref(true)
 const saving = ref(false)
 const errorMsg = ref('')
 const successMsg = ref('')
@@ -204,14 +207,19 @@ watch(() => form.type, () => {
 })
 
 async function loadAll() {
-  const [ruleList, acctOverview, catList] = await Promise.all([
-    $fetch<RecurringRuleItem[]>(`${config.public.apiBase}/recurring-rules`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, { headers: auth.authHeaders(), credentials: 'include' }),
-  ])
-  rules.value = ruleList
-  activeAccounts.value = acctOverview.accounts
-  categories.value = catList
+  loading.value = true
+  try {
+    const [ruleList, acctOverview, catList] = await Promise.all([
+      $fetch<RecurringRuleItem[]>(`${config.public.apiBase}/recurring-rules`, { headers: auth.authHeaders(), credentials: 'include' }),
+      $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
+      $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, { headers: auth.authHeaders(), credentials: 'include' }),
+    ])
+    rules.value = ruleList
+    activeAccounts.value = acctOverview.accounts
+    categories.value = catList
+  } finally {
+    loading.value = false
+  }
 }
 
 async function createRule() {

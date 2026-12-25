@@ -22,6 +22,9 @@
       {{ errorMsg }}
     </div>
 
+    <PageSkeleton v-if="loading" variant="accounts" />
+
+    <template v-else>
     <!-- Summary Strip -->
     <div v-if="overview" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-1">
@@ -163,6 +166,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -178,6 +182,7 @@ const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 
 const overview = ref<AccountsOverview | null>(null)
+const loading = ref(true)
 const includeArchived = ref(false)
 const showCreate = ref(false)
 const saving = ref(false)
@@ -196,6 +201,7 @@ const assetAccounts = computed(() => (overview.value?.accounts || []).filter(a =
 const liabilityAccounts = computed(() => (overview.value?.accounts || []).filter(a => a.liability))
 
 async function loadAccounts() {
+  loading.value = true
   errorMsg.value = ''
   try {
     overview.value = await $fetch<AccountsOverview>(
@@ -204,6 +210,8 @@ async function loadAccounts() {
     )
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load accounts.'
+  } finally {
+    loading.value = false
   }
 }
 

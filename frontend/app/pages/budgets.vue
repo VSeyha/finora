@@ -63,7 +63,9 @@
     </div>
 
     <!-- Budgets List -->
-    <div v-if="budgets.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+    <PageSkeleton v-if="loading" variant="cards" />
+
+    <div v-else-if="budgets.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
       No active budgets yet. Click <strong>+ Create Budget</strong> to set your monthly spending limits.
     </div>
 
@@ -140,6 +142,7 @@ const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOStri
 
 const budgets = ref<BudgetItem[]>([])
 const expenseCategories = ref<CategoryItem[]>([])
+const loading = ref(true)
 const showCreate = ref(false)
 const saving = ref(false)
 const errorMsg = ref('')
@@ -158,12 +161,17 @@ function addAllocationRow() {
 }
 
 async function loadData() {
-  const [bList, cats] = await Promise.all([
-    $fetch<BudgetItem[]>(`${config.public.apiBase}/budgets`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<CategoryItem[]>(`${config.public.apiBase}/categories?type=EXPENSE`, { headers: auth.authHeaders(), credentials: 'include' }),
-  ])
-  budgets.value = bList
-  expenseCategories.value = cats
+  loading.value = true
+  try {
+    const [bList, cats] = await Promise.all([
+      $fetch<BudgetItem[]>(`${config.public.apiBase}/budgets`, { headers: auth.authHeaders(), credentials: 'include' }),
+      $fetch<CategoryItem[]>(`${config.public.apiBase}/categories?type=EXPENSE`, { headers: auth.authHeaders(), credentials: 'include' }),
+    ])
+    budgets.value = bList
+    expenseCategories.value = cats
+  } finally {
+    loading.value = false
+  }
 }
 
 async function createBudget() {

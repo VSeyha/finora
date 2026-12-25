@@ -40,7 +40,9 @@
     </div>
 
     <!-- Goals List -->
-    <div v-if="goals.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
+    <PageSkeleton v-if="loading" variant="cards" />
+
+    <div v-else-if="goals.length === 0" class="bg-white border border-dashed border-slate-300 rounded-xl p-10 text-center text-sm text-slate-500">
       No savings goals yet. Click <strong>+ New Savings Goal</strong> to start saving toward a target.
     </div>
 
@@ -109,6 +111,7 @@ const today = new Date().toISOString().slice(0, 10)
 
 const goals = ref<SavingsGoalItem[]>([])
 const activeAccounts = ref<AccountItem[]>([])
+const loading = ref(true)
 const showCreate = ref(false)
 const contributingGoalId = ref<string | null>(null)
 const saving = ref(false)
@@ -127,12 +130,17 @@ const contribForm = reactive({
 })
 
 async function loadData() {
-  const [gList, acctOverview] = await Promise.all([
-    $fetch<SavingsGoalItem[]>(`${config.public.apiBase}/savings-goals`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
-  ])
-  goals.value = gList
-  activeAccounts.value = acctOverview.accounts
+  loading.value = true
+  try {
+    const [gList, acctOverview] = await Promise.all([
+      $fetch<SavingsGoalItem[]>(`${config.public.apiBase}/savings-goals`, { headers: auth.authHeaders(), credentials: 'include' }),
+      $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
+    ])
+    goals.value = gList
+    activeAccounts.value = acctOverview.accounts
+  } finally {
+    loading.value = false
+  }
 }
 
 async function createGoal() {

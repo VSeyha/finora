@@ -2,8 +2,8 @@
   <ClientOnly>
     <VChart :option="option" autoresize :style="{ height }" class="w-full" />
     <template #fallback>
-      <div :style="{ height }" class="w-full flex items-center justify-center text-xs text-slate-400">
-        Loading chart...
+      <div :style="{ height: height || '240px' }" class="w-full rounded-xl bg-slate-100/90 animate-pulse flex items-end gap-3 p-5">
+        <div v-for="h in [42, 74, 58, 86, 65, 78]" :key="h" class="flex-1 rounded-t-md bg-slate-200/80" :style="{ height: `${h}%` }" />
       </div>
     </template>
   </ClientOnly>

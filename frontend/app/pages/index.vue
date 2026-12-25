@@ -36,6 +36,9 @@
       </div>
     </div>
 
+    <PageSkeleton v-if="loading" variant="dashboard" />
+
+    <template v-else>
     <!-- Row 1: KPI Summary Strip (2x2 on mobile, 4-col on desktop) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
@@ -189,6 +192,7 @@
         </div>
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -202,6 +206,7 @@ const config = useRuntimeConfig()
 const { t } = useI18n()
 const trendMonths = ref(6)
 const summary = ref<DashboardSummary | null>(null)
+const loading = ref(true)
 const sym = computed(() => summary.value?.baseCurrencySymbol || '$')
 
 const barChartOption = computed(() => {
@@ -263,6 +268,7 @@ const donutChartOption = computed(() => {
 })
 
 async function loadSummary() {
+  loading.value = true
   try {
     summary.value = await $fetch<DashboardSummary>(
       `${config.public.apiBase}/dashboard/summary?months=${trendMonths.value}`,
@@ -270,6 +276,8 @@ async function loadSummary() {
     )
   } catch {
     // handled by middleware
+  } finally {
+    loading.value = false
   }
 }
 
