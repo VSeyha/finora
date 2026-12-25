@@ -7,7 +7,10 @@ export const km: TranslationSchema = {
     tagline: 'គ្រប់គ្រងហិរញ្ញវត្ថុរបស់អ្នកដោយទំនុកចិត្ត។',
   },
   nav: {
-    overview: 'ទិដ្ឋភាពទូទៅ',
+    overview: 'ហិរញ្ញវត្ថុស្នូល',
+    planningSection: 'ផែនការ និងចែករំលែក',
+    analyticsSection: 'វិភាគ និងឧបករណ៍',
+    managementSection: 'ការគ្រប់គ្រង',
     dashboard: 'ផ្ទាំងគ្រប់គ្រង',
     accounts: 'គណនី',
     transactions: 'ប្រតិបត្តិការ',

@@ -16,20 +16,7 @@
           <LanguageSwitcher class="shrink-0" />
         </div>
 
-        <nav class="space-y-1">
-          <p class="px-3 pb-1 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">{{ t.nav.overview }}</p>
-          <NuxtLink
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-            :class="route.path === item.to
-              ? 'bg-emerald-50 text-emerald-700 font-semibold'
-              : 'text-slate-600 hover:bg-slate-100'"
-          >
-            <span>{{ item.label }}</span>
-          </NuxtLink>
-        </nav>
+        <SidebarNav :sections="navSections" />
       </div>
 
       <ClientOnly>
@@ -115,20 +102,7 @@
                 </button>
               </div>
 
-              <nav class="space-y-1">
-                <NuxtLink
-                  v-for="item in navItems"
-                  :key="item.to"
-                  :to="item.to"
-                  class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors"
-                  :class="route.path === item.to
-                    ? 'bg-emerald-50 text-emerald-700 font-semibold'
-                    : 'text-slate-700 hover:bg-slate-100 active:bg-slate-200'"
-                  @click="closeDrawer"
-                >
-                  <span>{{ item.label }}</span>
-                </NuxtLink>
-              </nav>
+              <SidebarNav :sections="navSections" @navigate="closeDrawer" />
             </div>
 
             <div v-if="auth.user" class="border-t border-slate-100 pt-3 pb-safe flex items-center justify-between gap-2 shrink-0">
@@ -219,6 +193,8 @@
 </template>
 
 <script setup lang="ts">
+import type { NavSection } from '~/components/SidebarNav.vue'
+
 const route = useRoute()
 const auth = useAuthStore()
 const { t } = useI18n()
@@ -227,27 +203,54 @@ const isHydrated = ref(false)
 
 const primaryMobilePaths = new Set(['/', '/accounts', '/transactions', '/budgets'])
 
-const navItems = computed(() => {
-  const base = [
-    { label: t.value.nav.dashboard, to: '/' },
-    { label: t.value.nav.accounts, to: '/accounts' },
-    { label: t.value.nav.transactions, to: '/transactions' },
-    { label: t.value.nav.budgets, to: '/budgets' },
-    { label: t.value.nav.savings, to: '/savings' },
-    { label: t.value.nav.groups, to: '/groups' },
-    { label: t.value.nav.recurring, to: '/recurring' },
-    { label: t.value.nav.reports, to: '/reports' },
-    { label: t.value.nav.loanCalculator, to: '/loan-calculator' },
-    { label: t.value.nav.categories, to: '/categories' },
-    { label: t.value.nav.notifications, to: '/notifications' },
-    { label: t.value.nav.settings, to: '/settings' },
+const navSections = computed<NavSection[]>(() => {
+  const managementItems: NavSection['items'] = [
+    { label: t.value.nav.categories, to: '/categories', icon: 'categories' },
+    { label: t.value.nav.notifications, to: '/notifications', icon: 'notifications' },
+    { label: t.value.nav.settings, to: '/settings', icon: 'settings' },
   ]
   // Only append role-gated links after hydration so SSR and initial client DOM match identically
   if (isHydrated.value && auth.user?.role === 'ADMIN') {
-    base.push({ label: t.value.nav.adminUsers, to: '/admin/users' })
+    managementItems.push({ label: t.value.nav.adminUsers, to: '/admin/users', icon: 'admin' })
   }
-  return base
+
+  return [
+    {
+      key: 'core',
+      title: t.value.nav.overview,
+      items: [
+        { label: t.value.nav.dashboard, to: '/', icon: 'dashboard' },
+        { label: t.value.nav.accounts, to: '/accounts', icon: 'accounts' },
+        { label: t.value.nav.transactions, to: '/transactions', icon: 'transactions' },
+      ],
+    },
+    {
+      key: 'planning',
+      title: t.value.nav.planningSection,
+      items: [
+        { label: t.value.nav.budgets, to: '/budgets', icon: 'budgets' },
+        { label: t.value.nav.savings, to: '/savings', icon: 'savings' },
+        { label: t.value.nav.groups, to: '/groups', icon: 'groups' },
+        { label: t.value.nav.recurring, to: '/recurring', icon: 'recurring' },
+      ],
+    },
+    {
+      key: 'analytics',
+      title: t.value.nav.analyticsSection,
+      items: [
+        { label: t.value.nav.reports, to: '/reports', icon: 'reports' },
+        { label: t.value.nav.loanCalculator, to: '/loan-calculator', icon: 'loan' },
+      ],
+    },
+    {
+      key: 'management',
+      title: t.value.nav.managementSection,
+      items: managementItems,
+    },
+  ]
 })
+
+const navItems = computed(() => navSections.value.flatMap(s => s.items))
 
 const currentPageTitle = computed(() => {
   const match = navItems.value.find(i => i.to === route.path || (i.to !== '/' && route.path.startsWith(`${i.to}/`)))

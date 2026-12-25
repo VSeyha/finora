@@ -5,7 +5,10 @@ export const en = {
     tagline: 'Take Control of Your Money.',
   },
   nav: {
-    overview: 'Overview',
+    overview: 'Core Finance',
+    planningSection: 'Planning & Sharing',
+    analyticsSection: 'Analytics & Tools',
+    managementSection: 'Management',
     dashboard: 'Dashboard',
     accounts: 'Accounts',
     transactions: 'Transactions',
