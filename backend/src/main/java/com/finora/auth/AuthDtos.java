@@ -88,6 +88,12 @@ public final class AuthDtos {
             String passwordConfirmation
     ) {}
 
+    public record ResetTokenValidationResponse(
+            boolean valid,
+            Instant expiresAt,
+            String message
+    ) {}
+
     public record AuthUserSummary(
             UUID id,
             String fullName,

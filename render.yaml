@@ -32,13 +32,13 @@ services:
         value: admin@finora.app
       - key: FINORA_ADMIN_PASSWORD
         sync: false
-      - key: MAIL_HOST
-        value: smtp.resend.com
-      - key: MAIL_PORT
-        value: "2587"
-      - key: MAIL_USERNAME
-        value: resend
-      - key: MAIL_PASSWORD
+      # Email delivery over HTTPS (Render Free blocks outbound SMTP ports 25/465/587).
+      # Set EITHER RESEND_API_KEY (Resend free tier) OR BREVO_API_KEY (Brevo free tier, 300/day, single-sender Gmail supported).
+      - key: RESEND_API_KEY
+        sync: false
+      - key: BREVO_API_KEY
         sync: false
       - key: MAIL_FROM
-        value: no-reply@finora.app
+        value: onboarding@resend.dev
+      - key: MAIL_FROM_NAME
+        value: Finora

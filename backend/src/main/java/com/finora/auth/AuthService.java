@@ -4,6 +4,7 @@ import com.finora.category.DefaultCategorySeeder;
 import com.finora.common.config.FinoraSecurityProperties;
 import com.finora.common.currency.CurrencyRepository;
 import com.finora.common.error.FinoraException;
+import com.finora.common.mail.EmailService;
 import com.finora.common.security.JwtService;
 import com.finora.user.User;
 import com.finora.user.UserRepository;
@@ -11,9 +12,6 @@ import com.finora.user.UserRole;
 import com.finora.user.UserStatus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,8 +41,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final FinoraSecurityProperties securityProperties;
-    private final Optional<JavaMailSender> mailSender;
-    private final String mailFrom;
+    private final EmailService emailService;
 
     public AuthService(
             UserRepository userRepository,
@@ -56,8 +53,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             FinoraSecurityProperties securityProperties,
-            Optional<JavaMailSender> mailSender,
-            @Value("${finora.mail.from:no-reply@finora.local}") String mailFrom
+            EmailService emailService
     ) {
         this.userRepository = userRepository;
         this.currencyRepository = currencyRepository;
@@ -68,8 +64,7 @@ public class AuthService {
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.securityProperties = securityProperties;
-        this.mailSender = mailSender;
-        this.mailFrom = mailFrom;
+        this.emailService = emailService;
     }
 
     public record SessionResult(AuthDtos.AuthResponse response, String rawRefreshToken) {}
@@ -243,20 +238,47 @@ public class AuthService {
         });
     }
 
+    @Transactional(readOnly = true)
+    public AuthDtos.ResetTokenValidationResponse validateResetToken(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            return new AuthDtos.ResetTokenValidationResponse(false, null, "Password reset link is missing.");
+        }
+        Optional<PasswordResetToken> maybeToken = passwordResetTokenRepository.findByTokenHash(sha256Hex(rawToken.trim()));
+        if (maybeToken.isEmpty()) {
+            return new AuthDtos.ResetTokenValidationResponse(false, null, "Password reset link is invalid.");
+        }
+        PasswordResetToken token = maybeToken.get();
+        if (token.getUsedAt() != null) {
+            return new AuthDtos.ResetTokenValidationResponse(false, token.getExpiresAt(), "This password reset link has already been used.");
+        }
+        if (!token.getExpiresAt().isAfter(Instant.now())) {
+            return new AuthDtos.ResetTokenValidationResponse(false, token.getExpiresAt(), "This password reset link has expired. Please request a new one.");
+        }
+        return new AuthDtos.ResetTokenValidationResponse(true, token.getExpiresAt(), "Reset link is valid.");
+    }
+
     @Transactional
     public void requestPasswordReset(AuthDtos.ForgotPasswordRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
         userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
                 .ifPresent(user -> {
+                    Instant now = Instant.now();
+                    passwordResetTokenRepository.invalidateAllActiveByUserId(user.getId(), now);
+
                     String rawToken = generateOpaqueToken();
                     PasswordResetToken resetToken = new PasswordResetToken();
                     resetToken.setUserId(user.getId());
                     resetToken.setTokenHash(sha256Hex(rawToken));
-                    resetToken.setExpiresAt(Instant.now().plus(Duration.ofMinutes(30)));
+                    resetToken.setExpiresAt(now.plus(Duration.ofMinutes(30)));
                     passwordResetTokenRepository.save(resetToken);
 
-                    sendPasswordResetEmail(user.getEmail(), rawToken);
+                    String resetUrl = resolvePrimaryFrontendOrigin() + "/auth/reset-password?token=" + rawToken;
+                    boolean sent = emailService.sendPasswordResetEmail(user.getEmail(), user.getFullName(), resetUrl);
+                    if (!sent) {
+                        log.warn("Password reset token generated for {} but email delivery failed (provider={}).",
+                                user.getEmail(), emailService.resolveProvider());
+                    }
                 });
     }
 
@@ -313,24 +335,16 @@ public class AuthService {
         return new SessionResult(response, rawRefreshToken);
     }
 
-    private void sendPasswordResetEmail(String recipient, String rawToken) {
-        String resetUrl = securityProperties.getFrontendOrigin() + "/auth/reset-password?token=" + rawToken;
-        if (mailSender.isEmpty()) {
-            log.info("Password reset requested for {} (no SMTP configured).", recipient);
-            return;
+    String resolvePrimaryFrontendOrigin() {
+        String raw = securityProperties.getFrontendOrigin();
+        if (raw == null || raw.isBlank()) {
+            return "http://localhost:3000";
         }
-        try {
-            SimpleMailMessage msg = new SimpleMailMessage();
-            msg.setFrom(mailFrom);
-            msg.setTo(recipient);
-            msg.setSubject("Finora — Reset Your Password");
-            msg.setText("You requested a password reset for your Finora account.\n\n"
-                    + "Reset your password using this link (expires in 30 minutes):\n" + resetUrl + "\n\n"
-                    + "If you did not request this, you can safely ignore this email.");
-            mailSender.get().send(msg);
-        } catch (Exception ex) {
-            log.warn("Failed to deliver password reset email to {}: {}", recipient, ex.getMessage());
+        String primary = raw.split(",")[0].trim();
+        if (primary.isBlank()) {
+            return "http://localhost:3000";
         }
+        return primary.endsWith("/") ? primary.substring(0, primary.length() - 1) : primary;
     }
 
     public static String generateOpaqueToken() {

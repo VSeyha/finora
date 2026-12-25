@@ -4,6 +4,7 @@ import com.finora.category.DefaultCategorySeeder;
 import com.finora.common.config.FinoraSecurityProperties;
 import com.finora.common.currency.CurrencyRepository;
 import com.finora.common.error.FinoraException;
+import com.finora.common.mail.EmailService;
 import com.finora.common.security.JwtService;
 import com.finora.user.User;
 import com.finora.user.UserRepository;
@@ -12,6 +13,7 @@ import com.finora.user.UserStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -36,6 +38,7 @@ class AuthServiceTest {
     @Mock private PasswordResetTokenRepository passwordResetTokenRepository;
     @Mock private UserInviteRepository userInviteRepository;
     @Mock private DefaultCategorySeeder defaultCategorySeeder;
+    @Mock private EmailService emailService;
 
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
@@ -47,6 +50,7 @@ class AuthServiceTest {
         props.setJwtSecret("finora-unit-test-secret-key-at-least-256-bits-long-2026-abcdef");
         props.setAccessTokenExpirationMs(900_000L);
         props.setRefreshTokenExpirationDays(14);
+        props.setFrontendOrigin("https://finora.vercel.app/, http://localhost:3000");
 
         passwordEncoder = Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8();
         jwtService = new JwtService(props);
@@ -60,8 +64,7 @@ class AuthServiceTest {
                 passwordEncoder,
                 jwtService,
                 props,
-                Optional.empty(),
-                "no-reply@finora.local"
+                emailService
         );
     }
 
@@ -219,5 +222,57 @@ class AuthServiceTest {
         assertThat(rotated.rawRefreshToken()).isNotEqualTo(rawOld);
         assertThat(rotated.response().accessToken()).isNotBlank();
         verify(refreshTokenRepository, times(2)).save(any(RefreshToken.class));
+    }
+
+    @Test
+    void requestPasswordResetInvalidatesPriorTokensAndSendsCleanPrimaryOriginUrl() {
+        UUID userId = UUID.randomUUID();
+        User u = new User();
+        u.setId(userId);
+        u.setFullName("Seyha Vet");
+        u.setEmail("seyha@finora.app");
+        u.setStatus(UserStatus.ACTIVE);
+
+        when(userRepository.findByEmailIgnoreCase("seyha@finora.app")).thenReturn(Optional.of(u));
+        when(emailService.sendPasswordResetEmail(any(), any(), any())).thenReturn(true);
+
+        authService.requestPasswordReset(new AuthDtos.ForgotPasswordRequest("  Seyha@Finora.app "));
+
+        verify(passwordResetTokenRepository).invalidateAllActiveByUserId(eq(userId), any(Instant.class));
+        verify(passwordResetTokenRepository).save(any(PasswordResetToken.class));
+
+        ArgumentCaptor<String> urlCaptor = ArgumentCaptor.forClass(String.class);
+        verify(emailService).sendPasswordResetEmail(eq("seyha@finora.app"), eq("Seyha Vet"), urlCaptor.capture());
+        assertThat(urlCaptor.getValue()).startsWith("https://finora.vercel.app/auth/reset-password?token=");
+        assertThat(urlCaptor.getValue()).doesNotContain(",");
+        assertThat(urlCaptor.getValue()).doesNotContain("//auth");
+    }
+
+    @Test
+    void validateAndCompletePasswordResetUpdatesPasswordAndRevokesSessions() {
+        UUID userId = UUID.randomUUID();
+        String rawToken = "valid-reset-token-abc";
+        PasswordResetToken stored = new PasswordResetToken();
+        stored.setUserId(userId);
+        stored.setTokenHash(AuthService.sha256Hex(rawToken));
+        stored.setExpiresAt(Instant.now().plusSeconds(1200));
+
+        User u = new User();
+        u.setId(userId);
+        u.setEmail("seyha@finora.app");
+        u.setPasswordHash(passwordEncoder.encode("OldPass123"));
+        u.setStatus(UserStatus.ACTIVE);
+
+        when(passwordResetTokenRepository.findByTokenHash(AuthService.sha256Hex(rawToken))).thenReturn(Optional.of(stored));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+
+        AuthDtos.ResetTokenValidationResponse check = authService.validateResetToken(rawToken);
+        assertThat(check.valid()).isTrue();
+
+        authService.resetPassword(new AuthDtos.ResetPasswordRequest(rawToken, "NewStrongPass9", "NewStrongPass9"));
+
+        assertThat(passwordEncoder.matches("NewStrongPass9", u.getPasswordHash())).isTrue();
+        assertThat(stored.getUsedAt()).isNotNull();
+        verify(refreshTokenRepository).revokeAllByUserId(eq(userId), any(Instant.class));
     }
 }

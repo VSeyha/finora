@@ -85,6 +85,11 @@ public class AuthController {
         ));
     }
 
+    @GetMapping("/reset-password/{token}")
+    public AuthDtos.ResetTokenValidationResponse validateResetToken(@PathVariable String token) {
+        return authService.validateResetToken(token);
+    }
+
     @PostMapping("/reset-password")
     public ResponseEntity<Map<String, String>> resetPassword(
             @Valid @RequestBody AuthDtos.ResetPasswordRequest request
