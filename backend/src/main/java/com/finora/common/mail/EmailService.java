@@ -30,7 +30,6 @@ import java.util.Optional;
  *       over HTTPS port 443, works on Render Free without a custom domain.</li>
  *   <li><b>Resend HTTPS API</b> ({@code RESEND_API_KEY}, or auto-upgraded when {@code MAIL_HOST=smtp.resend.com}
  *       and {@code MAIL_PASSWORD} starts with {@code re_}).</li>
- *   <li><b>Brevo HTTPS API</b> ({@code BREVO_API_KEY}) — free tier (300/day).</li>
  *   <li><b>SMTP via Spring JavaMailSender</b> — works locally (Mailhog) or on hosts with outbound SMTP access.</li>
  * </ol>
  */
@@ -39,7 +38,6 @@ public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
     private static final URI RESEND_ENDPOINT = URI.create("https://api.resend.com/emails");
-    private static final URI BREVO_ENDPOINT = URI.create("https://api.brevo.com/v3/smtp/email");
 
     private final Optional<JavaMailSender> mailSender;
     private final ObjectMapper objectMapper;
@@ -49,7 +47,6 @@ public class EmailService {
     private final String gasWebhookUrl;
     private final String gasWebhookSecret;
     private final String resendApiKey;
-    private final String brevoApiKey;
     private final String smtpHost;
     private final String smtpPassword;
 
@@ -61,7 +58,6 @@ public class EmailService {
             @Value("${finora.mail.gas-webhook-url:}") String gasWebhookUrl,
             @Value("${finora.mail.gas-webhook-secret:}") String gasWebhookSecret,
             @Value("${finora.mail.resend-api-key:}") String resendApiKey,
-            @Value("${finora.mail.brevo-api-key:}") String brevoApiKey,
             @Value("${spring.mail.host:}") String smtpHost,
             @Value("${spring.mail.password:}") String smtpPassword
     ) {
@@ -76,7 +72,6 @@ public class EmailService {
         this.gasWebhookUrl = gasWebhookUrl != null ? gasWebhookUrl.trim() : "";
         this.gasWebhookSecret = gasWebhookSecret != null ? gasWebhookSecret.trim() : "";
         this.resendApiKey = resendApiKey != null ? resendApiKey.trim() : "";
-        this.brevoApiKey = brevoApiKey != null ? brevoApiKey.trim() : "";
         this.smtpHost = smtpHost != null ? smtpHost.trim() : "";
         this.smtpPassword = smtpPassword != null ? smtpPassword.trim() : "";
     }
@@ -84,7 +79,6 @@ public class EmailService {
     public enum Provider {
         GOOGLE_APPS_SCRIPT,
         RESEND_API,
-        BREVO_API,
         SMTP,
         NONE
     }
@@ -95,9 +89,6 @@ public class EmailService {
         }
         if (!resolveResendApiKey().isBlank()) {
             return Provider.RESEND_API;
-        }
-        if (!brevoApiKey.isBlank()) {
-            return Provider.BREVO_API;
         }
         if (mailSender.isPresent() && !smtpHost.isBlank()) {
             return Provider.SMTP;
@@ -118,10 +109,9 @@ public class EmailService {
         return switch (provider) {
             case GOOGLE_APPS_SCRIPT -> sendViaGoogleAppsScript(recipientEmail, subject, textBody, htmlBody);
             case RESEND_API -> sendViaResendApi(recipientEmail, subject, textBody, htmlBody);
-            case BREVO_API -> sendViaBrevoApi(recipientEmail, subject, textBody, htmlBody);
             case SMTP -> sendViaSmtp(recipientEmail, subject, textBody, htmlBody);
             case NONE -> {
-                log.warn("Email to {} skipped: no email provider configured (set GOOGLE_MAIL_WEBHOOK_URL, RESEND_API_KEY, BREVO_API_KEY, or MAIL_HOST).", recipientEmail);
+                log.warn("Email to {} skipped: no email provider configured (set GOOGLE_MAIL_WEBHOOK_URL, RESEND_API_KEY, or MAIL_HOST).", recipientEmail);
                 yield false;
             }
         };
@@ -212,37 +202,6 @@ public class EmailService {
             return false;
         } catch (Exception ex) {
             log.error("Resend HTTPS API error for {}: {}", recipientEmail, ex.getMessage());
-            return false;
-        }
-    }
-
-    private boolean sendViaBrevoApi(String recipientEmail, String subject, String textBody, String htmlBody) {
-        try {
-            Map<String, Object> payload = new LinkedHashMap<>();
-            payload.put("sender", Map.of("name", mailFromName, "email", extractEmailAddress(mailFrom)));
-            payload.put("to", List.of(Map.of("email", recipientEmail)));
-            payload.put("subject", subject);
-            payload.put("htmlContent", htmlBody);
-            payload.put("textContent", textBody);
-
-            String json = objectMapper.writeValueAsString(payload);
-            HttpRequest req = HttpRequest.newBuilder(BREVO_ENDPOINT)
-                    .timeout(Duration.ofSeconds(15))
-                    .header("api-key", brevoApiKey)
-                    .header("Content-Type", "application/json")
-                    .header("Accept", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
-                    .build();
-
-            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
-            if (res.statusCode() >= 200 && res.statusCode() < 300) {
-                log.info("Email delivered to {} via Brevo HTTPS API (HTTP {}).", recipientEmail, res.statusCode());
-                return true;
-            }
-            log.error("Brevo HTTPS API failed for {} (HTTP {}): {}", recipientEmail, res.statusCode(), res.body());
-            return false;
-        } catch (Exception ex) {
-            log.error("Brevo HTTPS API error for {}: {}", recipientEmail, ex.getMessage());
             return false;
         }
     }

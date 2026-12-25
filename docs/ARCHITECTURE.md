@@ -19,7 +19,7 @@ flowchart LR
     PG[("PostgreSQL 16\nPrimary Financial DB")]
     Redis[("Redis 7 (Optional)\nRate Limit & Summary Cache")]
     Storage[("S3-Compatible Storage\n(MinIO local / Cloudflare R2 free)")]
-    SMTP["Transactional Email\n(Mailpit local / Brevo or Resend free)"]
+    SMTP["Transactional Email\n(Mailpit local / Gmail Apps Script or Resend free)"]
     FX["FX Rate Provider\n(ExchangeRate-API open.er-api.com free)"]
 
     Browser -->|HTTPS| Nuxt
@@ -75,7 +75,7 @@ All technologies below are open-source and/or offer generous free tiers suitable
 | Backend (Spring Boot) | Docker / `./mvnw spring-boot:run` | **Render** (Free web service) or **Koyeb** / **Oracle Cloud Always Free VM** |
 | Database (PostgreSQL) | `postgres:16-alpine` | **Neon** (Free 0.5 GB Postgres + automated snapshots) or **Supabase** (Free 500 MB) |
 | Object Storage (Receipts) | `minio/minio` | **Cloudflare R2** (10 GB free, zero egress) |
-| Email (Password Reset) | `axllent/mailpit` | **Resend** (3,000 emails/mo free) or **Brevo** (300/day free) |
+| Email (Password Reset) | `axllent/mailpit` | **Google Apps Script Gmail Webhook** (free) or **Resend** (3,000 emails/mo free) |
 | CI/CD | Local scripts | **GitHub Actions** (Free for public repos, 2,000 min/mo private) |
 | HTTPS / TLS | Local self-signed / HTTP | Automatic TLS via Vercel / Cloudflare / Render |
 

@@ -18,7 +18,7 @@ class EmailServiceTest {
         EmailService svc = new EmailService(
                 Optional.of(mock(JavaMailSender.class)), objectMapper, "no-reply@finora.app", "Finora",
                 "https://script.google.com/macros/s/test-id/exec", "my-secret",
-                "re_test_123", "xkeysib-123", "smtp.resend.com", "re_old"
+                "re_test_123", "smtp.resend.com", "re_old"
         );
         assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.GOOGLE_APPS_SCRIPT);
     }
@@ -27,7 +27,7 @@ class EmailServiceTest {
     void selectsResendApiWhenResendKeyConfigured() {
         EmailService svc = new EmailService(
                 Optional.empty(), objectMapper, "no-reply@finora.app", "Finora",
-                "", "", "re_test_123", "", "", ""
+                "", "", "re_test_123", "", ""
         );
         assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.RESEND_API);
     }
@@ -36,25 +36,16 @@ class EmailServiceTest {
     void autoUpgradesLegacyResendSmtpConfigToHttpsApi() {
         EmailService svc = new EmailService(
                 Optional.of(mock(JavaMailSender.class)), objectMapper, "onboarding@resend.dev", "Finora",
-                "", "", "", "", "smtp.resend.com", "re_live_legacy_key"
+                "", "", "", "smtp.resend.com", "re_live_legacy_key"
         );
         assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.RESEND_API);
-    }
-
-    @Test
-    void selectsBrevoApiWhenBrevoKeyConfigured() {
-        EmailService svc = new EmailService(
-                Optional.empty(), objectMapper, "me@gmail.com", "Finora",
-                "", "", "", "xkeysib-test-123", "", ""
-        );
-        assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.BREVO_API);
     }
 
     @Test
     void fallsBackToSmtpWhenOnlySmtpHostConfigured() {
         EmailService svc = new EmailService(
                 Optional.of(mock(JavaMailSender.class)), objectMapper, "no-reply@finora.local", "Finora",
-                "", "", "", "", "localhost", ""
+                "", "", "", "localhost", ""
         );
         assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.SMTP);
     }
@@ -63,7 +54,7 @@ class EmailServiceTest {
     void returnsNoneWhenNoProviderConfigured() {
         EmailService svc = new EmailService(
                 Optional.empty(), objectMapper, "no-reply@finora.local", "Finora",
-                "", "", "", "", "", ""
+                "", "", "", "", ""
         );
         assertThat(svc.resolveProvider()).isEqualTo(EmailService.Provider.NONE);
     }
