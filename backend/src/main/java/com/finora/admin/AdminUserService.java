@@ -248,7 +248,7 @@ public class AdminUserService {
         String deletedEmail = target.getEmail();
         String deletedRole = target.getRole().name();
 
-        // Remove user-owned records in strict child-to-parent foreign-key order
+        // Remove all user-owned records in strict child-to-parent foreign-key order
         jdbcTemplate.update("DELETE FROM receipts WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM transactions WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM budget_alert_logs WHERE user_id = ?", targetUserId);
@@ -262,10 +262,13 @@ public class AdminUserService {
         jdbcTemplate.update("DELETE FROM accounts WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM categories WHERE user_id = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM notification_preferences WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM refresh_tokens WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM password_reset_tokens WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("UPDATE user_invites SET used_by = NULL WHERE used_by = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM user_invites WHERE created_by = ?", targetUserId);
         jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = ?", targetUserId);
-
-        userRepository.delete(target);
-        userRepository.flush();
+        jdbcTemplate.update("DELETE FROM users WHERE id = ?", targetUserId);
 
         auditService.record(adminId, "USER", targetUserId, "ADMIN_DELETE_USER",
                 Map.of("email", deletedEmail, "role", deletedRole), null);

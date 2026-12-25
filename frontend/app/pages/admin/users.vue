@@ -481,6 +481,13 @@ async function switchToInvites() {
   await loadInvites()
 }
 
+function extractErrorMessage(err: any, fallback: string) {
+  const detail = err?.data?.detail || err?.data?.message || err?.data?.error
+  if (detail) return detail
+  const status = err?.statusCode ?? err?.response?.status
+  return status ? `${fallback} (HTTP ${status})` : fallback
+}
+
 async function loadUsers(page = 0) {
   if (auth.user?.role !== 'ADMIN') {
     loading.value = false
@@ -494,12 +501,11 @@ async function loadUsers(page = 0) {
   if (filters.role) params.set('role', filters.role)
 
   try {
-    pageData.value = await $fetch<AdminUsersPage>(
+    pageData.value = await auth.authedFetch<AdminUsersPage>(
       `${config.public.apiBase}/admin/users?${params.toString()}`,
-      { headers: auth.authHeaders(), credentials: 'include' },
     )
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Failed to load user accounts.'
+    errorMsg.value = extractErrorMessage(err, 'Failed to load user accounts.')
   } finally {
     loading.value = false
   }
@@ -509,12 +515,11 @@ async function loadInvites() {
   if (auth.user?.role !== 'ADMIN') return
   loadingInvites.value = true
   try {
-    invites.value = await $fetch<AdminInviteSummary[]>(
+    invites.value = await auth.authedFetch<AdminInviteSummary[]>(
       `${config.public.apiBase}/admin/invites`,
-      { headers: auth.authHeaders(), credentials: 'include' },
     )
   } catch (err: any) {
-    snackbar.error(err?.data?.detail || 'Failed to load invite links.')
+    snackbar.error(extractErrorMessage(err, 'Failed to load invite links.'))
   } finally {
     loadingInvites.value = false
   }
@@ -525,10 +530,8 @@ async function createUser() {
   errorMsg.value = ''
   const createdEmail = createForm.email
   try {
-    await $fetch(`${config.public.apiBase}/admin/users`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users`, {
       method: 'POST',
-      headers: auth.authHeaders(),
-      credentials: 'include',
       body: { ...createForm },
     })
     createForm.fullName = ''
@@ -538,7 +541,7 @@ async function createUser() {
     snackbar.success(t.value.feedback.userCreated, createdEmail)
     await loadUsers(0)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to create user.'
+    const msg = extractErrorMessage(err, 'Failed to create user.')
     errorMsg.value = msg
     snackbar.error(msg)
   } finally {
@@ -549,15 +552,13 @@ async function createUser() {
 async function approveUser(u: AdminUserSummary) {
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/admin/users/${u.id}/approve`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users/${u.id}/approve`, {
       method: 'POST',
-      headers: auth.authHeaders(),
-      credentials: 'include',
     })
     snackbar.success(t.value.feedback.userApproved, u.email)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to approve user.'
+    const msg = extractErrorMessage(err, 'Failed to approve user.')
     errorMsg.value = msg
     snackbar.error(msg)
   }
@@ -573,15 +574,13 @@ async function rejectUser(u: AdminUserSummary) {
   if (!ok) return
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/admin/users/${u.id}/reject`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users/${u.id}/reject`, {
       method: 'POST',
-      headers: auth.authHeaders(),
-      credentials: 'include',
     })
     snackbar.success(t.value.feedback.userRejected, u.email)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to reject request.'
+    const msg = extractErrorMessage(err, 'Failed to reject request.')
     errorMsg.value = msg
     snackbar.error(msg)
   }
@@ -597,15 +596,13 @@ async function deleteUser(u: AdminUserSummary) {
   if (!ok) return
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/admin/users/${u.id}`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users/${u.id}`, {
       method: 'DELETE',
-      headers: auth.authHeaders(),
-      credentials: 'include',
     })
     snackbar.success(t.value.feedback.userDeleted, u.email)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to delete user account.'
+    const msg = extractErrorMessage(err, 'Failed to delete user account.')
     errorMsg.value = msg
     snackbar.error(msg)
   }
@@ -624,16 +621,14 @@ async function toggleStatus(u: AdminUserSummary) {
   }
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/admin/users/${u.id}/status`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users/${u.id}/status`, {
       method: 'PATCH',
-      headers: auth.authHeaders(),
-      credentials: 'include',
       body: { status: nextStatus },
     })
     snackbar.success(t.value.feedback.userStatusUpdated, `${u.email} → ${nextStatus}`)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to update status.'
+    const msg = extractErrorMessage(err, 'Failed to update status.')
     errorMsg.value = msg
     snackbar.error(msg)
   }
@@ -650,16 +645,14 @@ async function toggleRole(u: AdminUserSummary) {
   if (!ok) return
   errorMsg.value = ''
   try {
-    await $fetch(`${config.public.apiBase}/admin/users/${u.id}/role`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/users/${u.id}/role`, {
       method: 'PATCH',
-      headers: auth.authHeaders(),
-      credentials: 'include',
       body: { role: nextRole },
     })
     snackbar.success(t.value.feedback.userRoleUpdated, `${u.email} → ${nextRole}`)
     await loadUsers(pageData.value.page)
   } catch (err: any) {
-    const msg = err?.data?.detail || 'Failed to update role.'
+    const msg = extractErrorMessage(err, 'Failed to update role.')
     errorMsg.value = msg
     snackbar.error(msg)
   }
@@ -668,10 +661,8 @@ async function toggleRole(u: AdminUserSummary) {
 async function createInvite() {
   savingInvite.value = true
   try {
-    const res = await $fetch<CreatedInviteResponse>(`${config.public.apiBase}/admin/invites`, {
+    const res = await auth.authedFetch<CreatedInviteResponse>(`${config.public.apiBase}/admin/invites`, {
       method: 'POST',
-      headers: auth.authHeaders(),
-      credentials: 'include',
       body: {
         email: inviteForm.email.trim() || null,
         role: inviteForm.role,
@@ -686,7 +677,7 @@ async function createInvite() {
     snackbar.success(t.value.feedback.inviteCreated)
     await loadInvites()
   } catch (err: any) {
-    snackbar.error(err?.data?.detail || 'Failed to create invite link.')
+    snackbar.error(extractErrorMessage(err, 'Failed to create invite link.'))
   } finally {
     savingInvite.value = false
   }
@@ -710,15 +701,13 @@ async function revokeInvite(inv: AdminInviteSummary) {
   })
   if (!ok) return
   try {
-    await $fetch(`${config.public.apiBase}/admin/invites/${inv.id}/revoke`, {
+    await auth.authedFetch(`${config.public.apiBase}/admin/invites/${inv.id}/revoke`, {
       method: 'POST',
-      headers: auth.authHeaders(),
-      credentials: 'include',
     })
     snackbar.success(t.value.feedback.inviteRevoked)
     await loadInvites()
   } catch (err: any) {
-    snackbar.error(err?.data?.detail || 'Failed to revoke invite.')
+    snackbar.error(extractErrorMessage(err, 'Failed to revoke invite.'))
   }
 }
 

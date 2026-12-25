@@ -173,9 +173,8 @@ class AdminUserServiceTest {
 
         service.deleteUser(adminId, targetId);
 
-        verify(jdbcTemplate, atLeast(10)).update(anyString(), eq(targetId));
-        verify(userRepository).delete(target);
-        verify(userRepository).flush();
+        verify(jdbcTemplate, atLeast(18)).update(anyString(), eq(targetId));
+        verify(jdbcTemplate).update("DELETE FROM users WHERE id = ?", targetId);
         verify(auditService).record(eq(adminId), eq("USER"), eq(targetId), eq("ADMIN_DELETE_USER"), anyMap(), isNull());
     }
 }

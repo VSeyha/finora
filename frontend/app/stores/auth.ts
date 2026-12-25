@@ -18,6 +18,36 @@ export const useAuthStore = defineStore('auth', () => {
     return accessToken.value ? { Authorization: `Bearer ${accessToken.value}` } : {}
   }
 
+  async function authedFetch<T>(url: string, options: Record<string, any> = {}): Promise<T> {
+    const merged = {
+      ...options,
+      credentials: 'include' as const,
+      headers: {
+        ...(options.headers || {}),
+        ...authHeaders(),
+      },
+    }
+    try {
+      return await $fetch<T>(url, merged)
+    } catch (err: any) {
+      const status = err?.statusCode ?? err?.response?.status
+      if (status === 401) {
+        const refreshed = await refreshSession()
+        if (refreshed) {
+          return await $fetch<T>(url, {
+            ...options,
+            credentials: 'include' as const,
+            headers: {
+              ...(options.headers || {}),
+              ...authHeaders(),
+            },
+          })
+        }
+      }
+      throw err
+    }
+  }
+
   async function register(payload: {
     fullName: string
     email: string
@@ -135,6 +165,7 @@ export const useAuthStore = defineStore('auth', () => {
     loading,
     isAuthenticated,
     authHeaders,
+    authedFetch,
     register,
     login,
     refreshSession,
