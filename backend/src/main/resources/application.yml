@@ -50,6 +50,8 @@ finora:
   mail:
     from: ${MAIL_FROM:no-reply@finora.local}
     from-name: ${MAIL_FROM_NAME:Finora}
+    gas-webhook-url: ${GOOGLE_MAIL_WEBHOOK_URL:}
+    gas-webhook-secret: ${GOOGLE_MAIL_WEBHOOK_SECRET:}
     resend-api-key: ${RESEND_API_KEY:}
     brevo-api-key: ${BREVO_API_KEY:}
   storage:

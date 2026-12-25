@@ -1,5 +1,6 @@
 package com.finora.common.mail;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.MimeMessage;
 import org.slf4j.Logger;
@@ -25,9 +26,11 @@ import java.util.Optional;
  *
  * <p>Provider priority (automatic):
  * <ol>
+ *   <li><b>Google Apps Script Gmail Webhook</b> ({@code GOOGLE_MAIL_WEBHOOK_URL}) — 100% free via your own Gmail
+ *       over HTTPS port 443, works on Render Free without a custom domain.</li>
  *   <li><b>Resend HTTPS API</b> ({@code RESEND_API_KEY}, or auto-upgraded when {@code MAIL_HOST=smtp.resend.com}
- *       and {@code MAIL_PASSWORD} starts with {@code re_}) — works on Render Free where outbound SMTP ports are blocked.</li>
- *   <li><b>Brevo HTTPS API</b> ({@code BREVO_API_KEY}) — free tier (300/day) and allows verified single-sender Gmail/email without a custom domain.</li>
+ *       and {@code MAIL_PASSWORD} starts with {@code re_}).</li>
+ *   <li><b>Brevo HTTPS API</b> ({@code BREVO_API_KEY}) — free tier (300/day).</li>
  *   <li><b>SMTP via Spring JavaMailSender</b> — works locally (Mailhog) or on hosts with outbound SMTP access.</li>
  * </ol>
  */
@@ -43,6 +46,8 @@ public class EmailService {
     private final HttpClient httpClient;
     private final String mailFrom;
     private final String mailFromName;
+    private final String gasWebhookUrl;
+    private final String gasWebhookSecret;
     private final String resendApiKey;
     private final String brevoApiKey;
     private final String smtpHost;
@@ -53,6 +58,8 @@ public class EmailService {
             ObjectMapper objectMapper,
             @Value("${finora.mail.from:no-reply@finora.local}") String mailFrom,
             @Value("${finora.mail.from-name:Finora}") String mailFromName,
+            @Value("${finora.mail.gas-webhook-url:}") String gasWebhookUrl,
+            @Value("${finora.mail.gas-webhook-secret:}") String gasWebhookSecret,
             @Value("${finora.mail.resend-api-key:}") String resendApiKey,
             @Value("${finora.mail.brevo-api-key:}") String brevoApiKey,
             @Value("${spring.mail.host:}") String smtpHost,
@@ -62,9 +69,12 @@ public class EmailService {
         this.objectMapper = objectMapper;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(10))
+                .followRedirects(HttpClient.Redirect.NORMAL)
                 .build();
         this.mailFrom = mailFrom;
         this.mailFromName = mailFromName;
+        this.gasWebhookUrl = gasWebhookUrl != null ? gasWebhookUrl.trim() : "";
+        this.gasWebhookSecret = gasWebhookSecret != null ? gasWebhookSecret.trim() : "";
         this.resendApiKey = resendApiKey != null ? resendApiKey.trim() : "";
         this.brevoApiKey = brevoApiKey != null ? brevoApiKey.trim() : "";
         this.smtpHost = smtpHost != null ? smtpHost.trim() : "";
@@ -72,6 +82,7 @@ public class EmailService {
     }
 
     public enum Provider {
+        GOOGLE_APPS_SCRIPT,
         RESEND_API,
         BREVO_API,
         SMTP,
@@ -79,6 +90,9 @@ public class EmailService {
     }
 
     public Provider resolveProvider() {
+        if (!gasWebhookUrl.isBlank()) {
+            return Provider.GOOGLE_APPS_SCRIPT;
+        }
         if (!resolveResendApiKey().isBlank()) {
             return Provider.RESEND_API;
         }
@@ -102,11 +116,12 @@ public class EmailService {
     public boolean sendEmail(String recipientEmail, String subject, String textBody, String htmlBody) {
         Provider provider = resolveProvider();
         return switch (provider) {
+            case GOOGLE_APPS_SCRIPT -> sendViaGoogleAppsScript(recipientEmail, subject, textBody, htmlBody);
             case RESEND_API -> sendViaResendApi(recipientEmail, subject, textBody, htmlBody);
             case BREVO_API -> sendViaBrevoApi(recipientEmail, subject, textBody, htmlBody);
             case SMTP -> sendViaSmtp(recipientEmail, subject, textBody, htmlBody);
             case NONE -> {
-                log.warn("Email to {} skipped: no email provider configured (set RESEND_API_KEY, BREVO_API_KEY, or MAIL_HOST).", recipientEmail);
+                log.warn("Email to {} skipped: no email provider configured (set GOOGLE_MAIL_WEBHOOK_URL, RESEND_API_KEY, BREVO_API_KEY, or MAIL_HOST).", recipientEmail);
                 yield false;
             }
         };
@@ -116,12 +131,55 @@ public class EmailService {
         if (!resendApiKey.isBlank()) {
             return resendApiKey;
         }
-        // Automatically upgrade Render/legacy Resend SMTP config to HTTPS REST API
-        // because Render Free blocks outbound SMTP ports.
         if (smtpHost.equalsIgnoreCase("smtp.resend.com") && smtpPassword.startsWith("re_")) {
             return smtpPassword;
         }
         return "";
+    }
+
+    private boolean sendViaGoogleAppsScript(String recipientEmail, String subject, String textBody, String htmlBody) {
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            if (!gasWebhookSecret.isBlank()) {
+                payload.put("secret", gasWebhookSecret);
+            }
+            payload.put("to", recipientEmail);
+            payload.put("subject", subject);
+            payload.put("text", textBody);
+            payload.put("html", htmlBody);
+            payload.put("fromName", mailFromName);
+
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest req = HttpRequest.newBuilder(URI.create(gasWebhookUrl))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                    .build();
+
+            HttpResponse<String> res = httpClient.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            String body = res.body() != null ? res.body().trim() : "";
+
+            if (res.statusCode() < 200 || res.statusCode() >= 300) {
+                log.error("Google Apps Script webhook failed for {} (HTTP {}): {}", recipientEmail, res.statusCode(), truncate(body));
+                return false;
+            }
+            if (body.startsWith("<!DOCTYPE") || body.startsWith("<html") || body.contains("accounts.google.com")) {
+                log.error("Google Apps Script webhook returned HTML login/error page for {}. Ensure Web App 'Who has access' is set to 'Anyone'.", recipientEmail);
+                return false;
+            }
+            if (body.startsWith("{")) {
+                JsonNode node = objectMapper.readTree(body);
+                if (node.has("ok") && !node.get("ok").asBoolean()) {
+                    log.error("Google Apps Script webhook rejected email to {}: {}", recipientEmail, truncate(body));
+                    return false;
+                }
+            }
+            log.info("Email delivered to {} via Google Apps Script Gmail webhook (HTTP {}).", recipientEmail, res.statusCode());
+            return true;
+        } catch (Exception ex) {
+            log.error("Google Apps Script webhook error for {}: {}", recipientEmail, ex.getMessage());
+            return false;
+        }
     }
 
     private boolean sendViaResendApi(String recipientEmail, String subject, String textBody, String htmlBody) {
@@ -208,6 +266,11 @@ public class EmailService {
             log.error("SMTP delivery failed for {} via {}: {}", recipientEmail, smtpHost, ex.getMessage());
             return false;
         }
+    }
+
+    private static String truncate(String s) {
+        if (s == null) return "";
+        return s.length() <= 300 ? s : s.substring(0, 300) + "...";
     }
 
     private static String extractEmailAddress(String rawFrom) {

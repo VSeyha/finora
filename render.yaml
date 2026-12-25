@@ -33,7 +33,12 @@ services:
       - key: FINORA_ADMIN_PASSWORD
         sync: false
       # Email delivery over HTTPS (Render Free blocks outbound SMTP ports 25/465/587).
-      # Set EITHER RESEND_API_KEY (Resend free tier) OR BREVO_API_KEY (Brevo free tier, 300/day, single-sender Gmail supported).
+      # Easiest free option (no domain needed): deploy deploy/google-apps-script-mailer.gs and set GOOGLE_MAIL_WEBHOOK_URL + GOOGLE_MAIL_WEBHOOK_SECRET.
+      # Alternatives: RESEND_API_KEY or BREVO_API_KEY.
+      - key: GOOGLE_MAIL_WEBHOOK_URL
+        sync: false
+      - key: GOOGLE_MAIL_WEBHOOK_SECRET
+        sync: false
       - key: RESEND_API_KEY
         sync: false
       - key: BREVO_API_KEY
