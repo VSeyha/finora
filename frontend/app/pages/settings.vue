@@ -67,6 +67,18 @@
         {{ t.settings.downloadJson }}
       </UButton>
     </div>
+
+    <div class="bg-white border border-rose-200 rounded-xl p-6 flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h2 class="font-semibold text-rose-700">{{ t.settings.dangerTitle }}</h2>
+        <p class="text-xs text-slate-500 mt-0.5">
+          {{ t.settings.dangerSub }}
+        </p>
+      </div>
+      <UButton color="error" variant="soft" :loading="deactivating" @click="deactivateMyAccount">
+        {{ t.settings.deactivateMyAccountBtn }}
+      </UButton>
+    </div>
     </template>
   </div>
 </template>
@@ -79,12 +91,14 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { locale, t, setLocale } = useI18n()
+const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 
 const selectedLang = ref<LocaleCode>(locale.value)
 const loading = ref(true)
 const saving = ref(false)
 const exporting = ref(false)
+const deactivating = ref(false)
 const savedMsg = ref('')
 
 const prefs = reactive({
@@ -154,6 +168,31 @@ async function exportPersonalData() {
     snackbar.error(err?.data?.detail || 'Failed to export personal data.')
   } finally {
     exporting.value = false
+  }
+}
+
+async function deactivateMyAccount() {
+  const ok = await confirm({
+    title: t.value.feedback.confirmSelfDeactivateTitle,
+    message: t.value.feedback.confirmSelfDeactivateMsg,
+    confirmLabel: t.value.feedback.deactivateBtn,
+    tone: 'danger',
+  })
+  if (!ok) return
+  deactivating.value = true
+  try {
+    await $fetch(`${config.public.apiBase}/users/me/deactivate`, {
+      method: 'POST',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.selfDeactivated)
+    await auth.logout()
+    await navigateTo('/auth/login')
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to deactivate account.')
+  } finally {
+    deactivating.value = false
   }
 }
 </script>

@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class AdminUserService {
     private final DefaultCategorySeeder defaultCategorySeeder;
     private final PasswordEncoder passwordEncoder;
     private final AuditService auditService;
+    private final JdbcTemplate jdbcTemplate;
 
     public AdminUserService(
             UserRepository userRepository,
@@ -40,7 +42,8 @@ public class AdminUserService {
             RefreshTokenRepository refreshTokenRepository,
             DefaultCategorySeeder defaultCategorySeeder,
             PasswordEncoder passwordEncoder,
-            AuditService auditService
+            AuditService auditService,
+            JdbcTemplate jdbcTemplate
     ) {
         this.userRepository = userRepository;
         this.currencyRepository = currencyRepository;
@@ -48,6 +51,7 @@ public class AdminUserService {
         this.defaultCategorySeeder = defaultCategorySeeder;
         this.passwordEncoder = passwordEncoder;
         this.auditService = auditService;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional(readOnly = true)
@@ -224,5 +228,46 @@ public class AdminUserService {
                 Map.of("role", previous.name()),
                 Map.of("role", newRole.name()));
         return AdminUserDtos.AdminUserSummary.from(target);
+    }
+
+    @Transactional
+    public void deleteUser(UUID adminId, UUID targetUserId) {
+        User target = userRepository.findById(targetUserId)
+                .orElseThrow(() -> FinoraException.notFound("user-not-found", "User account not found."));
+
+        if (adminId.equals(targetUserId)) {
+            throw FinoraException.conflict("cannot-delete-self", "You cannot delete your own admin account.");
+        }
+
+        if (target.getRole() == UserRole.ADMIN
+                && target.getStatus() == UserStatus.ACTIVE
+                && userRepository.countByRoleAndStatus(UserRole.ADMIN, UserStatus.ACTIVE) <= 1) {
+            throw FinoraException.conflict("last-admin-guard", "Cannot delete the last active system administrator.");
+        }
+
+        String deletedEmail = target.getEmail();
+        String deletedRole = target.getRole().name();
+
+        // Remove user-owned records in strict child-to-parent foreign-key order
+        jdbcTemplate.update("DELETE FROM receipts WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM transactions WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM budget_alert_logs WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM budget_categories WHERE budget_id IN (SELECT id FROM budgets WHERE user_id = ?)", targetUserId);
+        jdbcTemplate.update("DELETE FROM budgets WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM recurring_executions WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM recurring_rules WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM savings_contributions WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM savings_goals WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM transfers WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM accounts WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM categories WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM notifications WHERE user_id = ?", targetUserId);
+        jdbcTemplate.update("DELETE FROM audit_logs WHERE user_id = ?", targetUserId);
+
+        userRepository.delete(target);
+        userRepository.flush();
+
+        auditService.record(adminId, "USER", targetUserId, "ADMIN_DELETE_USER",
+                Map.of("email", deletedEmail, "role", deletedRole), null);
     }
 }

@@ -207,6 +207,9 @@
                     {{ u.role === 'ADMIN' ? t.admin.setUser : t.admin.makeAdmin }}
                   </UButton>
                 </template>
+                <UButton size="xs" color="error" variant="ghost" @click="deleteUser(u)">
+                  {{ t.admin.deleteUser }}
+                </UButton>
               </div>
             </div>
           </div>
@@ -271,6 +274,9 @@
                           {{ u.status === 'ACTIVE' ? t.admin.deactivate : t.admin.activate }}
                         </UButton>
                       </template>
+                      <UButton size="xs" color="error" variant="ghost" @click="deleteUser(u)">
+                        {{ t.admin.deleteUser }}
+                      </UButton>
                     </div>
                   </td>
                 </tr>
@@ -576,6 +582,30 @@ async function rejectUser(u: AdminUserSummary) {
     await loadUsers(pageData.value.page)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to reject request.'
+    errorMsg.value = msg
+    snackbar.error(msg)
+  }
+}
+
+async function deleteUser(u: AdminUserSummary) {
+  const ok = await confirm({
+    title: t.value.feedback.confirmDeleteUserTitle,
+    message: `${u.fullName} (${u.email}) — ${t.value.feedback.confirmDeleteUserMsg}`,
+    confirmLabel: t.value.feedback.deleteBtn,
+    tone: 'danger',
+  })
+  if (!ok) return
+  errorMsg.value = ''
+  try {
+    await $fetch(`${config.public.apiBase}/admin/users/${u.id}`, {
+      method: 'DELETE',
+      headers: auth.authHeaders(),
+      credentials: 'include',
+    })
+    snackbar.success(t.value.feedback.userDeleted, u.email)
+    await loadUsers(pageData.value.page)
+  } catch (err: any) {
+    const msg = err?.data?.detail || 'Failed to delete user account.'
     errorMsg.value = msg
     snackbar.error(msg)
   }

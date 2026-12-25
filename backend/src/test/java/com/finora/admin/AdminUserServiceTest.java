@@ -15,6 +15,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.argon2.Argon2PasswordEncoder;
 
 import java.util.Optional;
@@ -34,6 +35,7 @@ class AdminUserServiceTest {
     @Mock private RefreshTokenRepository refreshTokenRepository;
     @Mock private DefaultCategorySeeder defaultCategorySeeder;
     @Mock private AuditService auditService;
+    @Mock private JdbcTemplate jdbcTemplate;
 
     private AdminUserService service;
 
@@ -42,7 +44,7 @@ class AdminUserServiceTest {
         service = new AdminUserService(
                 userRepository, currencyRepository, refreshTokenRepository,
                 defaultCategorySeeder, Argon2PasswordEncoder.defaultsForSpringSecurity_v5_8(),
-                auditService
+                auditService, jdbcTemplate
         );
     }
 
@@ -140,5 +142,40 @@ class AdminUserServiceTest {
         assertThat(res.status()).isEqualTo(UserStatus.REJECTED);
         verify(refreshTokenRepository).revokeAllByUserId(eq(pendingId), any());
         verify(auditService).record(eq(adminId), eq("USER"), eq(pendingId), eq("ADMIN_REJECT_USER"), anyMap(), anyMap());
+    }
+
+    @Test
+    void preventsAdminFromDeletingSelf() {
+        UUID adminId = UUID.randomUUID();
+        User admin = new User();
+        admin.setId(adminId);
+        admin.setRole(UserRole.ADMIN);
+        admin.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findById(adminId)).thenReturn(Optional.of(admin));
+
+        assertThatThrownBy(() -> service.deleteUser(adminId, adminId))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void deleteUserCleansOwnedRecordsDeletesUserAndAudits() {
+        UUID adminId = UUID.randomUUID();
+        UUID targetId = UUID.randomUUID();
+        User target = new User();
+        target.setId(targetId);
+        target.setEmail("remove@finora.app");
+        target.setRole(UserRole.USER);
+        target.setStatus(UserStatus.PENDING);
+
+        when(userRepository.findById(targetId)).thenReturn(Optional.of(target));
+
+        service.deleteUser(adminId, targetId);
+
+        verify(jdbcTemplate, atLeast(10)).update(anyString(), eq(targetId));
+        verify(userRepository).delete(target);
+        verify(userRepository).flush();
+        verify(auditService).record(eq(adminId), eq("USER"), eq(targetId), eq("ADMIN_DELETE_USER"), anyMap(), isNull());
     }
 }

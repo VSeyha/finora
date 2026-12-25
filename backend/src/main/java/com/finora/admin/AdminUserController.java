@@ -74,4 +74,13 @@ public class AdminUserController {
     ) {
         return adminUserService.updateRole(admin.id(), id, request.role());
     }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteUser(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID id
+    ) {
+        adminUserService.deleteUser(admin.id(), id);
+        return ResponseEntity.noContent().build();
+    }
 }
