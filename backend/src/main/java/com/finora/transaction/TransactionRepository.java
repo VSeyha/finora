@@ -54,6 +54,23 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID>,
     List<Object[]> sumIncomeAndExpenseInPeriod(UUID userId, LocalDate startDate, LocalDate endDate);
 
     @Query("""
+            SELECT YEAR(t.transactionDate),
+                   MONTH(t.transactionDate),
+                   t.type,
+                   COALESCE(SUM(t.baseAmount), 0)
+            FROM Transaction t
+            WHERE t.userId = :userId
+              AND t.deletedAt IS NULL
+              AND t.type IN (com.finora.transaction.TransactionType.INCOME, com.finora.transaction.TransactionType.EXPENSE)
+              AND t.transactionDate >= :startDate
+              AND t.transactionDate <= :endDate
+            GROUP BY YEAR(t.transactionDate),
+                     MONTH(t.transactionDate),
+                     t.type
+            """)
+    List<Object[]> sumMonthlyIncomeAndExpenseInPeriod(UUID userId, LocalDate startDate, LocalDate endDate);
+
+    @Query("""
             SELECT t.categoryId, COALESCE(SUM(t.baseAmount), 0), COUNT(t.id)
             FROM Transaction t
             WHERE t.userId = :userId

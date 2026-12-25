@@ -14,6 +14,7 @@ interface ExpenseGroupRepository extends JpaRepository<ExpenseGroup, UUID> {
 
 interface GroupMemberRepository extends JpaRepository<GroupMember, UUID> {
     List<GroupMember> findByGroupIdOrderByCreatedAtAsc(UUID groupId);
+    List<GroupMember> findByGroupIdInOrderByCreatedAtAsc(Collection<UUID> groupIds);
     List<GroupMember> findByGroupIdAndStatusOrderByCreatedAtAsc(UUID groupId, GroupEnums.MemberStatus status);
     Optional<GroupMember> findByGroupIdAndUserIdAndStatusNot(UUID groupId, UUID userId, GroupEnums.MemberStatus status);
     Optional<GroupMember> findByIdAndGroupId(UUID id, UUID groupId);
@@ -35,6 +36,7 @@ interface GroupInvitationRepository extends JpaRepository<GroupInvitation, UUID>
 
 interface GroupExpenseRepository extends JpaRepository<GroupExpense, UUID> {
     List<GroupExpense> findByGroupIdOrderByExpenseDateDescCreatedAtDesc(UUID groupId);
+    List<GroupExpense> findByGroupIdInOrderByExpenseDateDescCreatedAtDesc(Collection<UUID> groupIds);
     List<GroupExpense> findByGroupIdAndStatusOrderByExpenseDateDescCreatedAtDesc(UUID groupId, GroupEnums.ExpenseStatus status);
     Optional<GroupExpense> findByIdAndGroupId(UUID id, UUID groupId);
     boolean existsByGroupId(UUID groupId);
@@ -45,12 +47,14 @@ interface GroupExpenseSplitRepository extends JpaRepository<GroupExpenseSplit, U
     List<GroupExpenseSplit> findByExpenseIdIn(Collection<UUID> expenseIds);
     List<GroupExpenseSplit> findByExpenseId(UUID expenseId);
     List<GroupExpenseSplit> findByGroupId(UUID groupId);
+    List<GroupExpenseSplit> findByGroupIdIn(Collection<UUID> groupIds);
     boolean existsByGroupIdAndMemberId(UUID groupId, UUID memberId);
     void deleteByExpenseId(UUID expenseId);
 }
 
 interface GroupSettlementRepository extends JpaRepository<GroupSettlement, UUID> {
     List<GroupSettlement> findByGroupIdOrderByPaymentDateDescCreatedAtDesc(UUID groupId);
+    List<GroupSettlement> findByGroupIdInOrderByPaymentDateDescCreatedAtDesc(Collection<UUID> groupIds);
     List<GroupSettlement> findByGroupIdAndStatus(UUID groupId, GroupEnums.SettlementStatus status);
     Optional<GroupSettlement> findByIdAndGroupId(UUID id, UUID groupId);
     boolean existsByGroupIdAndStatus(UUID groupId, GroupEnums.SettlementStatus status);

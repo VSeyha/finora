@@ -10,15 +10,21 @@ import org.springframework.web.client.RestClient;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 @Service
 public class ExchangeRateService {
 
     private static final Logger log = LoggerFactory.getLogger(ExchangeRateService.class);
     private static final String OPEN_ER_API_URL = "https://open.er-api.com/v6/latest/USD";
+    private static final Duration CACHE_TTL = Duration.ofMinutes(10);
 
     // Baseline fallback USD rates so offline/dev environments always resolve USD/KHR
     private static final Map<String, BigDecimal> FALLBACK_USD_RATES = Map.of(
@@ -29,6 +35,14 @@ public class ExchangeRateService {
     private final ExchangeRateRepository exchangeRateRepository;
     private final CurrencyRepository currencyRepository;
     private final RestClient restClient;
+    private final ConcurrentHashMap<String, CachedEntry<RateQuote>> rateCache = new ConcurrentHashMap<>();
+    private volatile CachedEntry<Set<String>> activeCurrenciesCache;
+
+    private record CachedEntry<T>(T value, Instant expiresAt) {
+        boolean isValid() {
+            return Instant.now().isBefore(expiresAt);
+        }
+    }
 
     public ExchangeRateService(
             ExchangeRateRepository exchangeRateRepository,
@@ -53,13 +67,47 @@ public class ExchangeRateService {
         String to = toCode.trim().toUpperCase();
         LocalDate effectiveDate = date != null ? date : LocalDate.now();
 
-        if (!currencyRepository.existsByCodeAndActiveTrue(from)) {
-            throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + from);
-        }
-        if (!currencyRepository.existsByCodeAndActiveTrue(to)) {
-            throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + to);
+        String cacheKey = from + ":" + to + ":" + effectiveDate;
+        CachedEntry<RateQuote> cached = rateCache.get(cacheKey);
+        if (cached != null && cached.isValid()) {
+            return cached.value();
         }
 
+        validateActiveCurrency(from);
+        if (!from.equals(to)) {
+            validateActiveCurrency(to);
+        }
+
+        RateQuote quote = resolveRateQuote(from, to, effectiveDate);
+        rateCache.put(cacheKey, new CachedEntry<>(quote, Instant.now().plus(CACHE_TTL)));
+        return quote;
+    }
+
+    private void validateActiveCurrency(String code) {
+        CachedEntry<Set<String>> cached = activeCurrenciesCache;
+        if (cached != null && cached.isValid()) {
+            if (!cached.value().contains(code)) {
+                throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + code);
+            }
+            return;
+        }
+        Set<String> active = currencyRepository.findByActiveTrueOrderByCodeAsc().stream()
+                .map(c -> c.getCode().trim().toUpperCase())
+                .collect(Collectors.toUnmodifiableSet());
+        if (!active.isEmpty()) {
+            activeCurrenciesCache = new CachedEntry<>(active, Instant.now().plus(CACHE_TTL));
+            if (!active.contains(code)) {
+                throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + code);
+            }
+            return;
+        }
+        // Fallback for tests that only stub existsByCodeAndActiveTrue
+        if (!currencyRepository.existsByCodeAndActiveTrue(code)) {
+            throw FinoraException.badRequest("invalid-currency", "Unsupported currency: " + code);
+        }
+    }
+
+    private RateQuote resolveRateQuote(String from, String to, LocalDate effectiveDate) {
         if (from.equals(to)) {
             return new RateQuote(from, to, BigDecimal.ONE.setScale(MoneyMath.RATE_SCALE, MoneyMath.ROUNDING), effectiveDate, "IDENTITY");
         }
@@ -131,6 +179,8 @@ public class ExchangeRateService {
                     }
                 }
             }
+            rateCache.clear();
+            activeCurrenciesCache = null;
             log.info("Synced daily FX rates for active currencies on {}", today);
         } catch (Exception ex) {
             log.warn("Daily FX sync skipped/failed (fallback rates remain active): {}", ex.getMessage());

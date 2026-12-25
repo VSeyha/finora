@@ -204,6 +204,7 @@ definePageMeta({ middleware: 'auth' })
 const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
+const cache = useApiCache()
 const trendMonths = ref(6)
 const summary = ref<DashboardSummary | null>(null)
 const loading = ref(true)
@@ -268,12 +269,20 @@ const donutChartOption = computed(() => {
 })
 
 async function loadSummary() {
-  loading.value = true
+  const key = `dashboard:${trendMonths.value}`
+  const cached = cache.getCached<DashboardSummary>(key)
+  if (cached) {
+    summary.value = cached
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   try {
-    summary.value = await $fetch<DashboardSummary>(
+    const fresh = await auth.authedFetch<DashboardSummary>(
       `${config.public.apiBase}/dashboard/summary?months=${trendMonths.value}`,
-      { headers: auth.authHeaders(), credentials: 'include' },
     )
+    summary.value = fresh
+    cache.setCached(key, fresh)
   } catch {
     // handled by middleware
   } finally {

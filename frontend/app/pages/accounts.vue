@@ -9,7 +9,7 @@
       </div>
       <div class="flex items-center gap-3">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
-          <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAccounts">
+          <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAccounts()">
           {{ t.accounts.showArchived }}
         </label>
         <UButton color="primary" @click="showCreate = !showCreate">
@@ -256,6 +256,7 @@ const config = useRuntimeConfig()
 const { t } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 
 const overview = ref<AccountsOverview | null>(null)
 const loading = ref(true)
@@ -307,8 +308,9 @@ async function submitRename() {
       body: { name: nextName },
     })
     snackbar.success(t.value.feedback.accountUpdated, nextName)
+    cache.invalidate(['accounts:', 'dashboard:', 'tx:'])
     closeRename()
-    await loadAccounts()
+    await loadAccounts(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to update account name.'
     errorMsg.value = msg
@@ -318,14 +320,22 @@ async function submitRename() {
   }
 }
 
-async function loadAccounts() {
-  loading.value = true
+async function loadAccounts(forceFresh = false) {
+  const key = `accounts:${includeArchived.value}`
+  const cached = forceFresh !== true ? cache.getCached<AccountsOverview>(key) : undefined
+  if (cached) {
+    overview.value = cached
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   errorMsg.value = ''
   try {
-    overview.value = await $fetch<AccountsOverview>(
+    const fresh = await auth.authedFetch<AccountsOverview>(
       `${config.public.apiBase}/accounts?includeArchived=${includeArchived.value}`,
-      { headers: auth.authHeaders(), credentials: 'include' },
     )
+    overview.value = fresh
+    cache.setCached(key, fresh)
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load accounts.'
   } finally {
@@ -356,7 +366,8 @@ async function createAccount() {
     form.creditLimit = ''
     showCreate.value = false
     snackbar.success(t.value.feedback.accountCreated, createdName)
-    await loadAccounts()
+    cache.invalidate(['accounts:', 'dashboard:', 'tx:'])
+    await loadAccounts(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to create account.'
     errorMsg.value = msg
@@ -382,7 +393,8 @@ async function archiveAccount(acct: AccountItem) {
       credentials: 'include',
     })
     snackbar.success(t.value.feedback.accountArchived, acct.name)
-    await loadAccounts()
+    cache.invalidate(['accounts:', 'dashboard:', 'tx:'])
+    await loadAccounts(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Could not archive account.'
     errorMsg.value = msg
@@ -406,7 +418,8 @@ async function deleteAccount(acct: AccountItem) {
       credentials: 'include',
     })
     snackbar.success(t.value.feedback.accountDeleted, acct.name)
-    await loadAccounts()
+    cache.invalidate(['accounts:', 'dashboard:', 'tx:'])
+    await loadAccounts(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Could not delete account.'
     errorMsg.value = msg

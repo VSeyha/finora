@@ -163,21 +163,24 @@ public class GroupService {
         Map<UUID, GroupMember> membershipByGroup = myMemberships.stream()
                 .collect(Collectors.toMap(GroupMember::getGroupId, Function.identity(), (a, b) -> a));
 
-        List<ExpenseGroup> groups = groupRepository.findByIdInOrderByCreatedAtDesc(membershipByGroup.keySet());
+        List<ExpenseGroup> groups = groupRepository.findByIdInOrderByCreatedAtDesc(membershipByGroup.keySet()).stream()
+                .filter(g -> includeArchived || g.getStatus() != GroupEnums.GroupStatus.ARCHIVED)
+                .toList();
+        if (groups.isEmpty()) {
+            return List.of();
+        }
         Map<String, Currency> currencies = currencyRepository.findAll().stream()
                 .collect(Collectors.toMap(c -> c.getCode().trim(), Function.identity()));
+        Map<UUID, GroupFinancialSnapshot> snapshots = computeSnapshotsInBatch(groups, currencies);
 
-        List<GroupDtos.GroupListItem> items = new ArrayList<>();
+        List<GroupDtos.GroupListItem> items = new ArrayList<>(groups.size());
         for (ExpenseGroup g : groups) {
-            if (!includeArchived && g.getStatus() == GroupEnums.GroupStatus.ARCHIVED) {
-                continue;
-            }
             GroupMember me = membershipByGroup.get(g.getId());
             Currency currency = currencies.get(g.getCurrencyCode());
             int digits = currency != null ? currency.getMinorUnitDigits() : 2;
             String symbol = currency != null ? currency.getSymbol() : g.getCurrencyCode();
 
-            GroupFinancialSnapshot snap = computeSnapshot(g, digits, symbol);
+            GroupFinancialSnapshot snap = snapshots.get(g.getId());
             BigDecimal myNet = snap.netByMemberId().getOrDefault(me.getId(), BigDecimal.ZERO);
 
             items.add(new GroupDtos.GroupListItem(
@@ -219,25 +222,26 @@ public class GroupService {
         List<ExpenseGroup> groups = membershipByGroup.isEmpty()
                 ? List.of()
                 : groupRepository.findByIdInOrderByCreatedAtDesc(membershipByGroup.keySet());
+        Map<UUID, GroupFinancialSnapshot> snapshots = computeSnapshotsInBatch(groups, currencies);
 
         BigDecimal totalReceivable = BigDecimal.ZERO;
         BigDecimal totalPayable = BigDecimal.ZERO;
         int activeGroups = 0;
         int pendingConfirmations = 0;
         LocalDate today = LocalDate.now();
+        Map<String, BigDecimal> rateCache = new HashMap<>();
 
         for (ExpenseGroup g : groups) {
             if (g.getStatus() == GroupEnums.GroupStatus.ACTIVE) {
                 activeGroups++;
             }
             GroupMember me = membershipByGroup.get(g.getId());
-            Currency currency = currencies.get(g.getCurrencyCode());
-            int digits = currency != null ? currency.getMinorUnitDigits() : 2;
-            String symbol = currency != null ? currency.getSymbol() : g.getCurrencyCode();
-
-            GroupFinancialSnapshot snap = computeSnapshot(g, digits, symbol);
+            GroupFinancialSnapshot snap = snapshots.get(g.getId());
             BigDecimal myNet = snap.netByMemberId().getOrDefault(me.getId(), BigDecimal.ZERO);
-            BigDecimal rate = exchangeRateService.getRate(g.getCurrencyCode(), baseCode, today).rate();
+            BigDecimal rate = rateCache.computeIfAbsent(
+                    g.getCurrencyCode(),
+                    code -> exchangeRateService.getRate(code, baseCode, today).rate()
+            );
             BigDecimal netInBase = MoneyMath.convert(myNet, rate, baseDigits);
 
             if (netInBase.compareTo(BigDecimal.ZERO) > 0) {
@@ -816,12 +820,58 @@ public class GroupService {
             List<GroupDtos.SettlementSuggestionResponse> suggestionDtos
     ) {}
 
+    private Map<UUID, GroupFinancialSnapshot> computeSnapshotsInBatch(
+            List<ExpenseGroup> groups,
+            Map<String, Currency> currencies
+    ) {
+        if (groups.isEmpty()) {
+            return Map.of();
+        }
+        List<UUID> groupIds = groups.stream().map(ExpenseGroup::getId).toList();
+        Map<UUID, List<GroupMember>> membersByGroup = memberRepository.findByGroupIdInOrderByCreatedAtAsc(groupIds)
+                .stream().collect(Collectors.groupingBy(GroupMember::getGroupId));
+        Map<UUID, List<GroupExpense>> expensesByGroup = expenseRepository.findByGroupIdInOrderByExpenseDateDescCreatedAtDesc(groupIds)
+                .stream().collect(Collectors.groupingBy(GroupExpense::getGroupId));
+        Map<UUID, List<GroupExpenseSplit>> splitsByGroup = splitRepository.findByGroupIdIn(groupIds)
+                .stream().collect(Collectors.groupingBy(GroupExpenseSplit::getGroupId));
+        Map<UUID, List<GroupSettlement>> settlementsByGroup = settlementRepository.findByGroupIdInOrderByPaymentDateDescCreatedAtDesc(groupIds)
+                .stream().collect(Collectors.groupingBy(GroupSettlement::getGroupId));
+
+        Map<UUID, GroupFinancialSnapshot> result = new HashMap<>(groups.size());
+        for (ExpenseGroup group : groups) {
+            UUID gid = group.getId();
+            Currency currency = currencies.get(group.getCurrencyCode());
+            int digits = currency != null ? currency.getMinorUnitDigits() : 2;
+            String symbol = currency != null ? currency.getSymbol() : group.getCurrencyCode();
+            result.put(gid, buildSnapshotFromData(
+                    membersByGroup.getOrDefault(gid, List.of()),
+                    expensesByGroup.getOrDefault(gid, List.of()),
+                    splitsByGroup.getOrDefault(gid, List.of()),
+                    settlementsByGroup.getOrDefault(gid, List.of()),
+                    digits,
+                    symbol
+            ));
+        }
+        return result;
+    }
+
     GroupFinancialSnapshot computeSnapshot(ExpenseGroup group, int digits, String symbol) {
         UUID groupId = group.getId();
         List<GroupMember> members = memberRepository.findByGroupIdOrderByCreatedAtAsc(groupId);
         List<GroupExpense> expenses = expenseRepository.findByGroupIdOrderByExpenseDateDescCreatedAtDesc(groupId);
         List<GroupExpenseSplit> allSplits = splitRepository.findByGroupId(groupId);
         List<GroupSettlement> settlements = settlementRepository.findByGroupIdOrderByPaymentDateDescCreatedAtDesc(groupId);
+        return buildSnapshotFromData(members, expenses, allSplits, settlements, digits, symbol);
+    }
+
+    private GroupFinancialSnapshot buildSnapshotFromData(
+            List<GroupMember> members,
+            List<GroupExpense> expenses,
+            List<GroupExpenseSplit> allSplits,
+            List<GroupSettlement> settlements,
+            int digits,
+            String symbol
+    ) {
 
         Map<UUID, BigDecimal> paidMap = new HashMap<>();
         Map<UUID, BigDecimal> shareMap = new HashMap<>();

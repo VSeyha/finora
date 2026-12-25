@@ -1,5 +1,8 @@
 import { defineStore } from 'pinia'
 import type { AuthResponse, AuthUser, RegisterResponse, UserProfile } from '~/types/auth'
+import { clearApiCache } from '~/composables/useApiCache'
+
+let refreshInFlight: Promise<boolean> | null = null
 
 export const useAuthStore = defineStore('auth', () => {
   const accessToken = ref<string | null>(null)
@@ -91,20 +94,32 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refreshSession(): Promise<boolean> {
-    try {
-      const res = await $fetch<AuthResponse>(`${apiBase()}/auth/refresh`, {
-        method: 'POST',
-        credentials: 'include',
-      })
-      accessToken.value = res.accessToken
-      user.value = res.user
-      return true
-    } catch {
-      accessToken.value = null
-      user.value = null
-      profile.value = null
-      return false
+    if (refreshInFlight) {
+      return refreshInFlight
     }
+    refreshInFlight = (async () => {
+      try {
+        const res = await $fetch<AuthResponse>(`${apiBase()}/auth/refresh`, {
+          method: 'POST',
+          credentials: 'include',
+        })
+        if (user.value?.id && user.value.id !== res.user.id) {
+          clearApiCache()
+        }
+        accessToken.value = res.accessToken
+        user.value = res.user
+        return true
+      } catch {
+        accessToken.value = null
+        user.value = null
+        profile.value = null
+        clearApiCache()
+        return false
+      } finally {
+        refreshInFlight = null
+      }
+    })()
+    return refreshInFlight
   }
 
   async function logout() {
@@ -117,6 +132,7 @@ export const useAuthStore = defineStore('auth', () => {
       accessToken.value = null
       user.value = null
       profile.value = null
+      clearApiCache()
     }
   }
 

@@ -100,6 +100,10 @@ class ReportServiceTest {
                 new Object[]{TransactionType.INCOME, new BigDecimal("4000.0000")},
                 new Object[]{TransactionType.EXPENSE, new BigDecimal("1200.0000")}
         ));
+        when(transactionRepository.sumMonthlyIncomeAndExpenseInPeriod(userId, from, to)).thenReturn(List.of(
+                new Object[]{2026, 12, TransactionType.INCOME, new BigDecimal("4000.0000")},
+                new Object[]{2026, 12, TransactionType.EXPENSE, new BigDecimal("1200.0000")}
+        ));
         when(transactionRepository.findByUserIdAndDeletedAtIsNullAndTransactionDateBetweenOrderByTransactionDateAscCreatedAtAsc(userId, from, to))
                 .thenReturn(List.of(salary, transferOut, rent));
         when(categoryRepository.findByUserIdOrderByArchivedAscTypeAscNameAsc(userId)).thenReturn(List.of());

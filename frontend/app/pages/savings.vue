@@ -107,6 +107,7 @@ const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 const today = new Date().toISOString().slice(0, 10)
 
 const goals = ref<SavingsGoalItem[]>([])
@@ -129,15 +130,25 @@ const contribForm = reactive({
   amount: '',
 })
 
-async function loadData() {
-  loading.value = true
+async function loadData(forceFresh = false) {
+  const cachedGoals = forceFresh !== true ? cache.getCached<SavingsGoalItem[]>('savings') : undefined
+  const cachedAccts = forceFresh !== true ? cache.getCached<AccountsOverview>('accounts:false') : undefined
+  if (cachedGoals) {
+    goals.value = cachedGoals
+    if (cachedAccts) activeAccounts.value = cachedAccts.accounts
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   try {
     const [gList, acctOverview] = await Promise.all([
-      $fetch<SavingsGoalItem[]>(`${config.public.apiBase}/savings-goals`, { headers: auth.authHeaders(), credentials: 'include' }),
-      $fetch<AccountsOverview>(`${config.public.apiBase}/accounts`, { headers: auth.authHeaders(), credentials: 'include' }),
+      auth.authedFetch<SavingsGoalItem[]>(`${config.public.apiBase}/savings-goals`),
+      auth.authedFetch<AccountsOverview>(`${config.public.apiBase}/accounts`),
     ])
     goals.value = gList
     activeAccounts.value = acctOverview.accounts
+    cache.setCached('savings', gList)
+    cache.setCached('accounts:false', acctOverview)
   } finally {
     loading.value = false
   }
@@ -164,7 +175,8 @@ async function createGoal() {
     goalForm.deadline = ''
     showCreate.value = false
     snackbar.success(t.value.feedback.goalCreated, createdName)
-    await loadData()
+    cache.invalidate(['savings', 'dashboard:'])
+    await loadData(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to create savings goal.'
     errorMsg.value = msg
@@ -191,7 +203,8 @@ async function submitContribution(goalId: string) {
     contribForm.amount = ''
     contributingGoalId.value = null
     snackbar.success(t.value.feedback.contributionAdded)
-    await loadData()
+    cache.invalidate(['savings', 'accounts:', 'dashboard:', 'tx:'])
+    await loadData(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to add contribution.'
     errorMsg.value = msg

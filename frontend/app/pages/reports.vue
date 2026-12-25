@@ -112,6 +112,7 @@ const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 const now = new Date()
 const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1).toISOString().slice(0, 10)
 const today = now.toISOString().slice(0, 10)
@@ -142,18 +143,27 @@ const cashFlowChartOption = computed(() => {
 })
 
 async function loadReports() {
-  loading.value = true
+  const q = `fromDate=${fromDate.value}&toDate=${toDate.value}`
+  const key = `reports:${q}`
+  const cached = cache.getCached<{ cf: CashFlowReport; inc: CategoryReport; exp: CategoryReport }>(key)
+  if (cached) {
+    cashFlow.value = cached.cf
+    incomeReport.value = cached.inc
+    expenseReport.value = cached.exp
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   try {
-    const q = `fromDate=${fromDate.value}&toDate=${toDate.value}`
-    const opts = { headers: auth.authHeaders(), credentials: 'include' as const }
     const [cf, inc, exp] = await Promise.all([
-      $fetch<CashFlowReport>(`${config.public.apiBase}/reports/cash-flow?${q}`, opts),
-      $fetch<CategoryReport>(`${config.public.apiBase}/reports/income?${q}`, opts),
-      $fetch<CategoryReport>(`${config.public.apiBase}/reports/expenses?${q}`, opts),
+      auth.authedFetch<CashFlowReport>(`${config.public.apiBase}/reports/cash-flow?${q}`),
+      auth.authedFetch<CategoryReport>(`${config.public.apiBase}/reports/income?${q}`),
+      auth.authedFetch<CategoryReport>(`${config.public.apiBase}/reports/expenses?${q}`),
     ])
     cashFlow.value = cf
     incomeReport.value = inc
     expenseReport.value = exp
+    cache.setCached(key, { cf, inc, exp })
   } finally {
     loading.value = false
   }

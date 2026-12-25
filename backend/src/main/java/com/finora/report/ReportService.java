@@ -73,19 +73,20 @@ public class ReportService {
 
         YearMonth currentYm = YearMonth.now();
         YearMonth prevYm = currentYm.minusMonths(1);
+        YearMonth trendStart = currentYm.minusMonths(safeMonths - 1L);
 
-        PeriodTotals curr = loadIncomeExpenseTotals(userId, currentYm.atDay(1), currentYm.atEndOfMonth());
-        PeriodTotals prev = loadIncomeExpenseTotals(userId, prevYm.atDay(1), prevYm.atEndOfMonth());
+        MonthlySeriesResult seriesResult = buildMonthlySeriesWithTotals(
+                userId, trendStart.atDay(1), currentYm.atEndOfMonth(), base.digits()
+        );
+        PeriodTotals curr = seriesResult.totalsByMonth().getOrDefault(currentYm, new PeriodTotals(BigDecimal.ZERO, BigDecimal.ZERO));
+        PeriodTotals prev = seriesResult.totalsByMonth().getOrDefault(prevYm, new PeriodTotals(BigDecimal.ZERO, BigDecimal.ZERO));
 
         BigDecimal netCashFlow = curr.income().subtract(curr.expenses());
         BigDecimal savingsRate = curr.income().signum() > 0
                 ? netCashFlow.multiply(HUNDRED).divide(curr.income(), 1, RoundingMode.HALF_UP)
                 : BigDecimal.ZERO.setScale(1, RoundingMode.HALF_UP);
 
-        YearMonth trendStart = currentYm.minusMonths(safeMonths - 1L);
-        List<ReportDtos.MonthlySeriesPoint> trend = buildMonthlySeries(
-                userId, trendStart.atDay(1), currentYm.atEndOfMonth(), base.digits()
-        );
+        List<ReportDtos.MonthlySeriesPoint> trend = seriesResult.points();
         List<ReportDtos.CategoryBreakdownItem> expenseBreakdown = buildCategoryBreakdown(
                 userId, TransactionType.EXPENSE, currentYm.atDay(1), currentYm.atEndOfMonth(), base.digits()
         );
@@ -295,8 +296,11 @@ public class ReportService {
     }
 
     private List<ReportDtos.MonthlySeriesPoint> buildMonthlySeries(UUID userId, LocalDate start, LocalDate end, int digits) {
-        List<Transaction> txs = transactionRepository
-                .findByUserIdAndDeletedAtIsNullAndTransactionDateBetweenOrderByTransactionDateAscCreatedAtAsc(userId, start, end);
+        return buildMonthlySeriesWithTotals(userId, start, end, digits).points();
+    }
+
+    private MonthlySeriesResult buildMonthlySeriesWithTotals(UUID userId, LocalDate start, LocalDate end, int digits) {
+        List<Object[]> rows = transactionRepository.sumMonthlyIncomeAndExpenseInPeriod(userId, start, end);
 
         Map<YearMonth, BigDecimal> incomeByMonth = new LinkedHashMap<>();
         Map<YearMonth, BigDecimal> expenseByMonth = new LinkedHashMap<>();
@@ -309,19 +313,26 @@ public class ReportService {
             cursor = cursor.plusMonths(1);
         }
 
-        for (Transaction tx : txs) {
-            YearMonth ym = YearMonth.from(tx.getTransactionDate());
-            if (tx.getType() == TransactionType.INCOME) {
-                incomeByMonth.merge(ym, tx.getBaseAmount(), BigDecimal::add);
-            } else if (tx.getType() == TransactionType.EXPENSE) {
-                expenseByMonth.merge(ym, tx.getBaseAmount(), BigDecimal::add);
+        for (Object[] row : rows) {
+            if (row[0] instanceof Number yearNum
+                    && row[1] instanceof Number monthNum
+                    && row[2] instanceof TransactionType type
+                    && row[3] instanceof BigDecimal sum) {
+                YearMonth ym = YearMonth.of(yearNum.intValue(), monthNum.intValue());
+                if (type == TransactionType.INCOME) {
+                    incomeByMonth.merge(ym, sum, BigDecimal::add);
+                } else if (type == TransactionType.EXPENSE) {
+                    expenseByMonth.merge(ym, sum, BigDecimal::add);
+                }
             }
         }
 
-        List<ReportDtos.MonthlySeriesPoint> points = new ArrayList<>();
+        Map<YearMonth, PeriodTotals> totalsByMonth = new LinkedHashMap<>();
+        List<ReportDtos.MonthlySeriesPoint> points = new ArrayList<>(incomeByMonth.size());
         for (YearMonth ym : incomeByMonth.keySet()) {
             BigDecimal inc = incomeByMonth.get(ym);
             BigDecimal exp = expenseByMonth.get(ym);
+            totalsByMonth.put(ym, new PeriodTotals(inc, exp));
             String label = ym.getMonth().getDisplayName(TextStyle.SHORT, Locale.ENGLISH) + " " + (ym.getYear() % 100);
             points.add(new ReportDtos.MonthlySeriesPoint(
                     ym.toString(),
@@ -331,7 +342,7 @@ public class ReportService {
                     MoneyMath.formatAmount(inc.subtract(exp), digits)
             ));
         }
-        return points;
+        return new MonthlySeriesResult(points, totalsByMonth);
     }
 
     private List<ReportDtos.CategoryBreakdownItem> buildCategoryBreakdown(
@@ -408,5 +419,6 @@ public class ReportService {
     }
 
     private record PeriodTotals(BigDecimal income, BigDecimal expenses) {}
+    private record MonthlySeriesResult(List<ReportDtos.MonthlySeriesPoint> points, Map<YearMonth, PeriodTotals> totalsByMonth) {}
     private record CurrencyMeta(String code, String symbol, int digits) {}
 }

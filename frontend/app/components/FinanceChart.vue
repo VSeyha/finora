@@ -1,6 +1,13 @@
 <template>
   <ClientOnly>
-    <VChart :option="themedOption" autoresize :style="{ height }" class="w-full" />
+    <Suspense>
+      <LazyVChart :option="themedOption" autoresize :style="{ height }" class="w-full" />
+      <template #fallback>
+        <div :style="{ height: height || '240px' }" class="w-full rounded-xl bg-slate-100/90 animate-pulse flex items-end gap-3 p-5">
+          <div v-for="h in [42, 74, 58, 86, 65, 78]" :key="h" class="flex-1 rounded-t-md bg-slate-200/80" :style="{ height: `${h}%` }" />
+        </div>
+      </template>
+    </Suspense>
     <template #fallback>
       <div :style="{ height: height || '240px' }" class="w-full rounded-xl bg-slate-100/90 animate-pulse flex items-end gap-3 p-5">
         <div v-for="h in [42, 74, 58, 86, 65, 78]" :key="h" class="flex-1 rounded-t-md bg-slate-200/80" :style="{ height: `${h}%` }" />
@@ -9,14 +16,37 @@
   </ClientOnly>
 </template>
 
-<script setup lang="ts">
-import { use } from 'echarts/core'
-import { CanvasRenderer } from 'echarts/renderers'
-import { BarChart, LineChart, PieChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
-import VChart from 'vue-echarts'
+<script lang="ts">
+import { defineAsyncComponent } from 'vue'
 
-use([CanvasRenderer, BarChart, LineChart, PieChart, GridComponent, LegendComponent, TooltipComponent])
+let chartLoadPromise: Promise<any> | null = null
+
+const LazyVChart = defineAsyncComponent(() => {
+  if (!chartLoadPromise) {
+    chartLoadPromise = Promise.all([
+      import('echarts/core'),
+      import('echarts/renderers'),
+      import('echarts/charts'),
+      import('echarts/components'),
+      import('vue-echarts'),
+    ]).then(([core, renderers, charts, components, vueEcharts]) => {
+      core.use([
+        renderers.CanvasRenderer,
+        charts.BarChart,
+        charts.LineChart,
+        charts.PieChart,
+        components.GridComponent,
+        components.LegendComponent,
+        components.TooltipComponent,
+      ])
+      return vueEcharts.default
+    })
+  }
+  return chartLoadPromise
+})
+</script>
+
+<script setup lang="ts">
 
 const props = defineProps<{
   option: Record<string, any>

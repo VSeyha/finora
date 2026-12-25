@@ -317,7 +317,9 @@ const config = useRuntimeConfig()
 const { t } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 const today = new Date().toISOString().slice(0, 10)
+let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const allAccounts = ref<AccountItem[]>([])
 const activeAccounts = computed(() => allAccounts.value.filter(a => !a.archived))
@@ -402,30 +404,61 @@ async function clearAccountFilter() {
   await onAccountFilterChange()
 }
 
-async function loadReferenceData() {
+watch(() => filters.q, () => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+  searchDebounceTimer = setTimeout(() => {
+    loadTransactions(0)
+  }, 300)
+})
+
+onBeforeUnmount(() => {
+  if (searchDebounceTimer) clearTimeout(searchDebounceTimer)
+})
+
+async function loadReferenceData(forceFresh = false) {
+  const cachedAccounts = !forceFresh ? cache.getCached<AccountsOverview>('accounts:true') : undefined
+  const cachedCats = !forceFresh ? cache.getCached<CategoryItem[]>('categories:all') : undefined
+  if (cachedAccounts) {
+    allAccounts.value = cachedAccounts.accounts
+    syncFormDefaultAccount()
+  }
+  if (cachedCats) {
+    categories.value = cachedCats
+  }
   const [acctOverview, catList] = await Promise.all([
-    $fetch<AccountsOverview>(`${config.public.apiBase}/accounts?includeArchived=true`, { headers: auth.authHeaders(), credentials: 'include' }),
-    $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, { headers: auth.authHeaders(), credentials: 'include' }),
+    auth.authedFetch<AccountsOverview>(`${config.public.apiBase}/accounts?includeArchived=true`),
+    auth.authedFetch<CategoryItem[]>(`${config.public.apiBase}/categories`),
   ])
   allAccounts.value = acctOverview.accounts
   categories.value = catList
+  cache.setCached('accounts:true', acctOverview)
+  cache.setCached('categories:all', catList)
   syncFormDefaultAccount()
 }
 
-async function loadTransactions(page = 0) {
-  loading.value = true
-  try {
-    const params = new URLSearchParams({ page: String(page), size: '20' })
-    if (filters.q) params.set('q', filters.q)
-    if (filters.type) params.set('type', filters.type)
-    if (filters.accountId) params.set('accountId', filters.accountId)
-    if (filters.fromDate) params.set('fromDate', filters.fromDate)
-    if (filters.toDate) params.set('toDate', filters.toDate)
+async function loadTransactions(page = 0, forceFresh = false) {
+  const params = new URLSearchParams({ page: String(page), size: '20' })
+  if (filters.q) params.set('q', filters.q)
+  if (filters.type) params.set('type', filters.type)
+  if (filters.accountId) params.set('accountId', filters.accountId)
+  if (filters.fromDate) params.set('fromDate', filters.fromDate)
+  if (filters.toDate) params.set('toDate', filters.toDate)
 
-    pageData.value = await $fetch<PageResponse<TransactionItem>>(
-      `${config.public.apiBase}/transactions?${params.toString()}`,
-      { headers: auth.authHeaders(), credentials: 'include' },
+  const qs = params.toString()
+  const key = `tx:${qs}`
+  const cached = !forceFresh ? cache.getCached<PageResponse<TransactionItem>>(key) : undefined
+  if (cached) {
+    pageData.value = cached
+    loading.value = false
+  } else {
+    loading.value = true
+  }
+  try {
+    const fresh = await auth.authedFetch<PageResponse<TransactionItem>>(
+      `${config.public.apiBase}/transactions?${qs}`,
     )
+    pageData.value = fresh
+    cache.setCached(key, fresh)
   } finally {
     loading.value = false
   }
@@ -471,7 +504,8 @@ async function submitTransaction() {
     txForm.description = ''
     showForm.value = false
     snackbar.success(t.value.feedback.txCreated)
-    await Promise.all([loadReferenceData(), loadTransactions(0)])
+    cache.invalidate(['tx:', 'dashboard:', 'accounts:', 'budgets', 'reports:'])
+    await Promise.all([loadReferenceData(true), loadTransactions(0, true)])
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to record transaction.'
     errorMsg.value = msg
@@ -503,7 +537,8 @@ async function submitTransfer() {
     transferForm.description = ''
     showForm.value = false
     snackbar.success(t.value.feedback.transferCreated)
-    await Promise.all([loadReferenceData(), loadTransactions(0)])
+    cache.invalidate(['tx:', 'dashboard:', 'accounts:', 'budgets', 'reports:'])
+    await Promise.all([loadReferenceData(true), loadTransactions(0, true)])
   } catch (err: any) {
     const msg = err?.data?.detail || 'Transfer failed.'
     errorMsg.value = msg
@@ -531,7 +566,8 @@ async function deleteTx(tx: TransactionItem) {
       credentials: 'include',
     })
     snackbar.success(t.value.feedback.txDeleted, label)
-    await Promise.all([loadReferenceData(), loadTransactions(pageData.value.page)])
+    cache.invalidate(['tx:', 'dashboard:', 'accounts:', 'budgets', 'reports:'])
+    await Promise.all([loadReferenceData(true), loadTransactions(pageData.value.page, true)])
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to delete transaction.'
     errorMsg.value = msg

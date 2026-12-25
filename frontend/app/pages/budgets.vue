@@ -136,6 +136,7 @@ const config = useRuntimeConfig()
 const { t } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 const now = new Date()
 const firstOfMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().slice(0, 10)
@@ -160,15 +161,25 @@ function addAllocationRow() {
   form.allocations.push({ categoryId: '', allocatedAmount: '' })
 }
 
-async function loadData() {
-  loading.value = true
+async function loadData(forceFresh = false) {
+  const cachedBudgets = forceFresh !== true ? cache.getCached<BudgetItem[]>('budgets') : undefined
+  const cachedCats = forceFresh !== true ? cache.getCached<CategoryItem[]>('categories:EXPENSE') : undefined
+  if (cachedBudgets) {
+    budgets.value = cachedBudgets
+    if (cachedCats) expenseCategories.value = cachedCats
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   try {
     const [bList, cats] = await Promise.all([
-      $fetch<BudgetItem[]>(`${config.public.apiBase}/budgets`, { headers: auth.authHeaders(), credentials: 'include' }),
-      $fetch<CategoryItem[]>(`${config.public.apiBase}/categories?type=EXPENSE`, { headers: auth.authHeaders(), credentials: 'include' }),
+      auth.authedFetch<BudgetItem[]>(`${config.public.apiBase}/budgets`),
+      auth.authedFetch<CategoryItem[]>(`${config.public.apiBase}/categories?type=EXPENSE`),
     ])
     budgets.value = bList
     expenseCategories.value = cats
+    cache.setCached('budgets', bList)
+    cache.setCached('categories:EXPENSE', cats)
   } finally {
     loading.value = false
   }
@@ -199,7 +210,8 @@ async function createBudget() {
     form.allocations = []
     showCreate.value = false
     snackbar.success(t.value.feedback.budgetCreated, createdName)
-    await loadData()
+    cache.invalidate(['budgets', 'dashboard:'])
+    await loadData(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to create budget.'
     errorMsg.value = msg
@@ -225,7 +237,8 @@ async function archiveBudget(b: BudgetItem) {
       credentials: 'include',
     })
     snackbar.success(t.value.feedback.budgetArchived, b.name)
-    await loadData()
+    cache.invalidate(['budgets', 'dashboard:'])
+    await loadData(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to archive budget.'
     errorMsg.value = msg

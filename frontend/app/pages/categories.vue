@@ -103,6 +103,7 @@ const config = useRuntimeConfig()
 const { t } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 
 const categories = ref<CategoryItem[]>([])
 const loading = ref(true)
@@ -124,14 +125,19 @@ const displayedCategories = computed(() =>
   activeTab.value === 'EXPENSE' ? expenseCategories.value : incomeCategories.value,
 )
 
-async function loadCategories() {
-  loading.value = true
+async function loadCategories(forceFresh = false) {
+  const cached = forceFresh !== true ? cache.getCached<CategoryItem[]>('categories:all') : undefined
+  if (cached) {
+    categories.value = cached
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   errorMsg.value = ''
   try {
-    categories.value = await $fetch<CategoryItem[]>(`${config.public.apiBase}/categories`, {
-      headers: auth.authHeaders(),
-      credentials: 'include',
-    })
+    const fresh = await auth.authedFetch<CategoryItem[]>(`${config.public.apiBase}/categories`)
+    categories.value = fresh
+    cache.setCached('categories:all', fresh)
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load categories.'
   } finally {
@@ -154,7 +160,8 @@ async function createCategory() {
     showCreate.value = false
     activeTab.value = form.type
     snackbar.success(t.value.feedback.categoryCreated, createdName)
-    await loadCategories()
+    cache.invalidate(['categories:', 'budgets', 'dashboard:'])
+    await loadCategories(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to create category.'
     errorMsg.value = msg
@@ -180,7 +187,8 @@ async function archiveCategory(cat: CategoryItem) {
       credentials: 'include',
     })
     snackbar.success(t.value.feedback.categoryArchived, cat.name)
-    await loadCategories()
+    cache.invalidate(['categories:', 'budgets', 'dashboard:'])
+    await loadCategories(true)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to archive category.'
     errorMsg.value = msg

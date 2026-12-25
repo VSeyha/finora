@@ -8,7 +8,7 @@
       </div>
       <div class="flex items-center gap-3">
         <label class="flex items-center gap-2 text-xs font-medium text-slate-600 cursor-pointer">
-          <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAll">
+          <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAll()">
           {{ t.groups.showArchived }}
         </label>
         <UButton color="primary" @click="showCreate = !showCreate">
@@ -188,6 +188,7 @@ const auth = useAuthStore()
 const config = useRuntimeConfig()
 const { t } = useI18n()
 const snackbar = useSnackbar()
+const cache = useApiCache()
 
 const loading = ref(true)
 const includeArchived = ref(false)
@@ -208,8 +209,25 @@ const form = reactive({
   endDate: '',
 })
 
-async function loadAll() {
-  loading.value = true
+async function loadAll(forceFresh = false) {
+  const key = `groups:${includeArchived.value}`
+  const cached = forceFresh !== true
+    ? cache.getCached<{
+      gList: GroupListItem[]
+      sRes: PersonalGroupSummary
+      invList: GroupInvitationItem[]
+      guestList: ClaimableGuestItem[]
+    }>(key)
+    : undefined
+  if (cached) {
+    groups.value = cached.gList
+    summary.value = cached.sRes
+    invitations.value = cached.invList
+    claimableGuests.value = cached.guestList
+    loading.value = false
+  } else {
+    loading.value = true
+  }
   errorMsg.value = ''
   try {
     const [gList, sRes, invList, guestList] = await Promise.all([
@@ -222,6 +240,7 @@ async function loadAll() {
     summary.value = sRes
     invitations.value = invList
     claimableGuests.value = guestList
+    cache.setCached(key, { gList, sRes, invList, guestList })
   } catch (err: any) {
     errorMsg.value = err?.data?.detail || 'Failed to load shared groups.'
   } finally {
@@ -244,6 +263,7 @@ async function createGroup() {
       },
     })
     snackbar.success(t.value.feedback.groupCreated, created.name)
+    cache.invalidate('groups:')
     await navigateTo(`/groups/${created.id}`)
   } catch (err: any) {
     const msg = err?.data?.detail || 'Failed to create group.'
@@ -268,7 +288,8 @@ async function rejectInvite(inv: GroupInvitationItem) {
   try {
     await auth.authedFetch(`${config.public.apiBase}/groups/invitations/${inv.id}/reject`, { method: 'POST' })
     snackbar.info(t.value.feedback.inviteRejected, inv.groupName)
-    await loadAll()
+    cache.invalidate('groups:')
+    await loadAll(true)
   } catch (err: any) {
     snackbar.error(err?.data?.detail || 'Failed to decline invitation.')
   }

@@ -62,12 +62,33 @@ public class BudgetService {
         List<Budget> budgets = includeArchived
                 ? budgetRepository.findByUserIdOrderByArchivedAscStartDateDescCreatedAtDesc(userId)
                 : budgetRepository.findByUserIdAndArchivedFalseOrderByStartDateDescCreatedAtDesc(userId);
+        if (budgets.isEmpty()) {
+            return List.of();
+        }
+
         Map<UUID, Category> categories = categoryRepository.findByUserIdOrderByArchivedAscTypeAscNameAsc(userId)
                 .stream().collect(Collectors.toMap(Category::getId, Function.identity()));
         Map<String, Currency> currencies = currencyRepository.findAll()
                 .stream().collect(Collectors.toMap(c -> c.getCode().trim(), Function.identity()));
 
-        return budgets.stream().map(b -> buildResponse(userId, b, categories, currencies)).toList();
+        List<UUID> budgetIds = budgets.stream().map(Budget::getId).toList();
+        Map<UUID, List<BudgetCategory>> allocationsByBudget = budgetCategoryRepository.findByBudgetIdIn(budgetIds)
+                .stream().collect(Collectors.groupingBy(BudgetCategory::getBudgetId));
+
+        Map<PeriodKey, Map<UUID, BigDecimal>> spentByCatCache = new HashMap<>();
+        Map<PeriodKey, BigDecimal> totalSpentCache = new HashMap<>();
+
+        return budgets.stream()
+                .map(b -> buildResponse(
+                        userId,
+                        b,
+                        categories,
+                        currencies,
+                        allocationsByBudget.getOrDefault(b.getId(), List.of()),
+                        spentByCatCache,
+                        totalSpentCache
+                ))
+                .toList();
     }
 
     @Transactional(readOnly = true)
@@ -77,7 +98,8 @@ public class BudgetService {
                 .stream().collect(Collectors.toMap(Category::getId, Function.identity()));
         Map<String, Currency> currencies = currencyRepository.findAll()
                 .stream().collect(Collectors.toMap(c -> c.getCode().trim(), Function.identity()));
-        return buildResponse(userId, budget, categories, currencies);
+        List<BudgetCategory> allocations = budgetCategoryRepository.findByBudgetId(budget.getId());
+        return buildResponse(userId, budget, categories, currencies, allocations, new HashMap<>(), new HashMap<>());
     }
 
     @Transactional
@@ -238,41 +260,56 @@ public class BudgetService {
         budgetCategoryRepository.saveAll(entities);
     }
 
+    private record PeriodKey(LocalDate start, LocalDate end) {}
+
     private BudgetDtos.BudgetResponse buildResponse(
             UUID userId,
             Budget budget,
             Map<UUID, Category> categories,
-            Map<String, Currency> currencies
+            Map<String, Currency> currencies,
+            List<BudgetCategory> allocations,
+            Map<PeriodKey, Map<UUID, BigDecimal>> spentByCatCache,
+            Map<PeriodKey, BigDecimal> totalSpentCache
     ) {
         Currency curr = currencies.get(budget.getCurrencyCode());
         int digits = curr != null ? curr.getMinorUnitDigits() : 2;
         String symbol = curr != null ? curr.getSymbol() : budget.getCurrencyCode();
 
-        Map<UUID, BigDecimal> spentByCategory = loadSpentByCategory(userId, budget.getStartDate(), budget.getEndDate());
-        List<BudgetCategory> allocations = budgetCategoryRepository.findByBudgetId(budget.getId());
+        PeriodKey periodKey = new PeriodKey(budget.getStartDate(), budget.getEndDate());
+        List<BudgetDtos.CategoryProgressResponse> catResponses;
+        BigDecimal totalSpent;
 
-        List<BudgetDtos.CategoryProgressResponse> catResponses = allocations.stream().map(bc -> {
-            Category cat = categories.get(bc.getCategoryId());
-            BigDecimal spent = spentByCategory.getOrDefault(bc.getCategoryId(), BigDecimal.ZERO);
-            BigDecimal remaining = bc.getAllocatedAmount().subtract(spent);
-            BigDecimal pct = computePercent(spent, bc.getAllocatedAmount());
-            return new BudgetDtos.CategoryProgressResponse(
-                    bc.getId(),
-                    bc.getCategoryId(),
-                    cat != null ? cat.getName() : "Category",
-                    cat != null ? cat.getColor() : "#64748B",
-                    MoneyMath.formatAmount(bc.getAllocatedAmount(), digits),
-                    MoneyMath.formatAmount(spent, digits),
-                    MoneyMath.formatAmount(remaining, digits),
-                    pct.setScale(1, RoundingMode.HALF_UP).toPlainString()
+        if (allocations.isEmpty()) {
+            catResponses = List.of();
+            totalSpent = totalSpentCache.computeIfAbsent(
+                    periodKey,
+                    k -> transactionRepository.sumTotalExpensesInPeriod(userId, k.start(), k.end())
             );
-        }).toList();
-
-        BigDecimal totalSpent = allocations.isEmpty()
-                ? transactionRepository.sumTotalExpensesInPeriod(userId, budget.getStartDate(), budget.getEndDate())
-                : allocations.stream()
-                        .map(bc -> spentByCategory.getOrDefault(bc.getCategoryId(), BigDecimal.ZERO))
-                        .reduce(BigDecimal.ZERO, BigDecimal::add);
+        } else {
+            Map<UUID, BigDecimal> spentByCategory = spentByCatCache.computeIfAbsent(
+                    periodKey,
+                    k -> loadSpentByCategory(userId, k.start(), k.end())
+            );
+            catResponses = allocations.stream().map(bc -> {
+                Category cat = categories.get(bc.getCategoryId());
+                BigDecimal spent = spentByCategory.getOrDefault(bc.getCategoryId(), BigDecimal.ZERO);
+                BigDecimal remaining = bc.getAllocatedAmount().subtract(spent);
+                BigDecimal pct = computePercent(spent, bc.getAllocatedAmount());
+                return new BudgetDtos.CategoryProgressResponse(
+                        bc.getId(),
+                        bc.getCategoryId(),
+                        cat != null ? cat.getName() : "Category",
+                        cat != null ? cat.getColor() : "#64748B",
+                        MoneyMath.formatAmount(bc.getAllocatedAmount(), digits),
+                        MoneyMath.formatAmount(spent, digits),
+                        MoneyMath.formatAmount(remaining, digits),
+                        pct.setScale(1, RoundingMode.HALF_UP).toPlainString()
+                );
+            }).toList();
+            totalSpent = allocations.stream()
+                    .map(bc -> spentByCategory.getOrDefault(bc.getCategoryId(), BigDecimal.ZERO))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+        }
 
         BigDecimal remaining = budget.getTotalAmount().subtract(totalSpent);
         BigDecimal usagePct = computePercent(totalSpent, budget.getTotalAmount());

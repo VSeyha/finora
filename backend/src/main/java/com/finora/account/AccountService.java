@@ -64,6 +64,7 @@ public class AccountService {
         BigDecimal totalAssets = BigDecimal.ZERO;
         BigDecimal totalLiabilities = BigDecimal.ZERO;
         LocalDate today = LocalDate.now();
+        Map<String, BigDecimal> rateCache = new java.util.HashMap<>();
 
         List<AccountDtos.AccountResponse> responses = new java.util.ArrayList<>(accounts.size());
         for (Account account : accounts) {
@@ -72,7 +73,10 @@ public class AccountService {
             int acctDigits = acctCurrency != null ? acctCurrency.getMinorUnitDigits() : 2;
             String acctSymbol = acctCurrency != null ? acctCurrency.getSymbol() : acctCode;
 
-            BigDecimal rate = exchangeRateService.getRate(acctCode, baseCode, today).rate();
+            BigDecimal rate = rateCache.computeIfAbsent(
+                    acctCode,
+                    code -> exchangeRateService.getRate(code, baseCode, today).rate()
+            );
             BigDecimal balanceInBase = MoneyMath.convert(account.getCurrentBalance(), rate, baseDigits);
 
             // Active accounts contribute to Assets / Liabilities / Net Worth
@@ -110,7 +114,10 @@ public class AccountService {
                     userId, List.of(SavingsGoalStatus.ACTIVE, SavingsGoalStatus.COMPLETED)
             );
             for (SavingsGoal g : goals) {
-                BigDecimal gRate = exchangeRateService.getRate(g.getCurrencyCode(), baseCode, today).rate();
+                BigDecimal gRate = rateCache.computeIfAbsent(
+                        g.getCurrencyCode(),
+                        code -> exchangeRateService.getRate(code, baseCode, today).rate()
+                );
                 totalSavings = totalSavings.add(MoneyMath.convert(g.getCurrentAmount(), gRate, baseDigits));
             }
         }
