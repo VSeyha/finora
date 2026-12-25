@@ -48,6 +48,12 @@ public class ExpenseGroup {
     @Column(name = "archived_at")
     private Instant archivedAt;
 
+    @Column(name = "share_token", length = 128, unique = true)
+    private String shareToken;
+
+    @Column(name = "share_enabled_at")
+    private Instant shareEnabledAt;
+
     @PrePersist
     void onCreate() {
         Instant now = Instant.now();
@@ -89,4 +95,10 @@ public class ExpenseGroup {
 
     public Instant getArchivedAt() { return archivedAt; }
     public void setArchivedAt(Instant archivedAt) { this.archivedAt = archivedAt; }
+
+    public String getShareToken() { return shareToken; }
+    public void setShareToken(String shareToken) { this.shareToken = shareToken; }
+
+    public Instant getShareEnabledAt() { return shareEnabledAt; }
+    public void setShareEnabledAt(Instant shareEnabledAt) { this.shareEnabledAt = shareEnabledAt; }
 }

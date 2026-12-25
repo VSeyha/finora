@@ -146,6 +146,7 @@ export interface GroupDetailResponse {
   status: GroupStatus
   myRole: GroupRole
   myMemberId: string
+  shareToken: string | null
   activeMemberCount: number
   guestCount: number
   expenseCount: number
@@ -168,4 +169,60 @@ export interface PersonalGroupSummary {
   totalReceivableInBase: string
   totalPayableInBase: string
   netGroupPositionInBase: string
+}
+
+export interface PublicGroupShareResponse {
+  name: string
+  description: string | null
+  currencyCode: string
+  currencySymbol: string
+  startDate: string | null
+  endDate: string | null
+  status: GroupStatus
+  activeMemberCount: number
+  guestCount: number
+  expenseCount: number
+  totalExpenses: string
+  totalOutstandingDebt: string
+  balances: Array<{
+    displayName: string
+    memberType: MemberType
+    totalPaid: string
+    totalShare: string
+    confirmedSent: string
+    confirmedReceived: string
+    netBalance: string
+  }>
+  suggestions: Array<{
+    fromMemberName: string
+    toMemberName: string
+    amount: string
+    currencySymbol: string
+  }>
+  expenses: Array<{
+    description: string
+    paidByName: string
+    amount: string
+    currencySymbol: string
+    splitType: SplitType
+    expenseDate: string
+    categoryName: string | null
+    notes: string | null
+    status: ExpenseStatus
+    splits: Array<{
+      memberName: string
+      memberType: MemberType
+      shareAmount: string
+      percentage: string | null
+    }>
+  }>
+  settlements: Array<{
+    fromMemberName: string
+    toMemberName: string
+    amount: string
+    currencySymbol: string
+    paymentDate: string
+    paymentMethod: PaymentMethod | null
+    status: SettlementStatus
+  }>
 }

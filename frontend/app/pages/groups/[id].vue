@@ -15,12 +15,32 @@
         <p v-if="group?.description" class="text-sm text-slate-500">{{ group.description }}</p>
       </div>
 
-      <div v-if="group && group.status === 'ACTIVE'" class="flex flex-wrap items-center gap-2">
-        <UButton size="sm" color="neutral" variant="outline" @click="openSettlementForm()">
-          {{ t.groups.recordSettlementBtn }}
+      <div v-if="group" class="flex flex-wrap items-center gap-2">
+        <UButton
+          v-if="group.shareToken"
+          size="sm"
+          color="neutral"
+          variant="outline"
+          @click="copyShareUrl"
+        >
+          {{ t.groups.copyShareBtn }}
         </UButton>
-        <UButton size="sm" color="primary" @click="openNewExpenseForm()">
-          {{ t.groups.addExpenseBtn }}
+        <template v-if="group.status === 'ACTIVE'">
+          <UButton size="sm" color="neutral" variant="outline" @click="openSettlementForm()">
+            {{ t.groups.recordSettlementBtn }}
+          </UButton>
+          <UButton size="sm" color="primary" @click="openNewExpenseForm()">
+            {{ t.groups.addExpenseBtn }}
+          </UButton>
+        </template>
+        <UButton
+          v-else-if="group.myRole === 'OWNER'"
+          size="sm"
+          color="primary"
+          variant="soft"
+          @click="unarchiveGroup"
+        >
+          {{ t.groups.unarchiveGroupBtn }}
         </UButton>
       </div>
     </div>
@@ -461,6 +481,48 @@
       <!-- TAB 4: MEMBERS, GUESTS & GROUP SETTINGS                          -->
       <!-- ================================================================ -->
       <div v-else class="space-y-6">
+        <!-- Read-Only Guest View Link Card -->
+        <div class="bg-white border border-emerald-200 rounded-xl p-5 shadow-xs space-y-3">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 class="font-semibold text-sm text-slate-900">{{ t.groups.shareLinkTitle }}</h3>
+              <p class="text-xs text-slate-500 mt-0.5">{{ t.groups.shareLinkSub }}</p>
+            </div>
+            <UButton
+              v-if="!group.shareToken && isAdminOrOwner"
+              size="xs"
+              color="primary"
+              :loading="savingShare"
+              @click="enableShareLink"
+            >
+              {{ t.groups.enableShareBtn }}
+            </UButton>
+          </div>
+
+          <div v-if="group.shareToken" class="space-y-2.5">
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input
+                :value="shareUrl"
+                readonly
+                class="flex-1 h-9 rounded-lg border border-slate-300 bg-slate-50 px-3 text-xs font-mono text-slate-800"
+                @focus="($event.target as HTMLInputElement)?.select()"
+              >
+              <div class="flex flex-wrap gap-1.5 shrink-0">
+                <UButton size="xs" color="primary" @click="copyShareUrl">{{ t.groups.copyShareBtn }}</UButton>
+                <a :href="shareUrl" target="_blank" rel="noopener noreferrer">
+                  <UButton size="xs" color="neutral" variant="outline">{{ t.groups.openPreviewBtn }}</UButton>
+                </a>
+                <UButton v-if="isAdminOrOwner" size="xs" color="neutral" variant="ghost" :loading="savingShare" @click="rotateShareLink">
+                  {{ t.groups.rotateShareBtn }}
+                </UButton>
+                <UButton v-if="isAdminOrOwner" size="xs" color="error" variant="ghost" :loading="savingShare" @click="disableShareLink">
+                  {{ t.groups.disableShareBtn }}
+                </UButton>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Owner / Admin Management Cards -->
         <div v-if="isAdminOrOwner && group.status === 'ACTIVE'" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <!-- Invite Registered User -->
@@ -557,7 +619,7 @@
           </div>
         </div>
 
-        <!-- Owner Archive Control -->
+        <!-- Owner Archive / Reopen Control -->
         <div v-if="group.myRole === 'OWNER' && group.status === 'ACTIVE'" class="bg-white border border-rose-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <h3 class="font-semibold text-sm text-rose-700">{{ t.groups.archiveGroupBtn }}</h3>
@@ -565,6 +627,16 @@
           </div>
           <UButton size="sm" color="error" variant="soft" @click="archiveGroup">
             {{ t.groups.archiveGroupBtn }}
+          </UButton>
+        </div>
+
+        <div v-else-if="group.myRole === 'OWNER' && group.status === 'ARCHIVED'" class="bg-white border border-emerald-200 rounded-xl p-5 flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-semibold text-sm text-emerald-700">{{ t.groups.unarchiveGroupBtn }}</h3>
+            <p class="text-xs text-slate-500 mt-0.5">{{ t.feedback.confirmUnarchiveGroupMsg }}</p>
+          </div>
+          <UButton size="sm" color="primary" variant="soft" @click="unarchiveGroup">
+            {{ t.groups.unarchiveGroupBtn }}
           </UButton>
         </div>
       </div>
@@ -606,6 +678,13 @@ const activeTab = ref<'expenses' | 'balances' | 'settlements' | 'members'>('expe
 const showExpenseForm = ref(false)
 const editingExpenseId = ref<string | null>(null)
 const showSettlementForm = ref(false)
+const savingShare = ref(false)
+
+const shareUrl = computed(() => {
+  if (!group.value?.shareToken) return ''
+  const origin = import.meta.client ? window.location.origin : ''
+  return `${origin}/share/group/${group.value.shareToken}`
+})
 
 interface ParticipantRow {
   memberId: string
@@ -1006,6 +1085,84 @@ async function archiveGroup() {
     snackbar.success(t.value.feedback.groupArchived, group.value.name)
   } catch (err: any) {
     snackbar.error(err?.data?.detail || 'Failed to archive group.')
+  }
+}
+
+async function unarchiveGroup() {
+  if (!group.value) return
+  const ok = await confirm({
+    title: t.value.feedback.confirmUnarchiveGroupTitle,
+    message: `${group.value.name} — ${t.value.feedback.confirmUnarchiveGroupMsg}`,
+    confirmLabel: t.value.groups.unarchiveGroupBtn,
+    tone: 'primary',
+  })
+  if (!ok) return
+  try {
+    group.value = await auth.authedFetch<GroupDetailResponse>(
+      `${config.public.apiBase}/groups/${groupId.value}/unarchive`,
+      { method: 'POST' },
+    )
+    snackbar.success(t.value.feedback.groupUnarchived, group.value.name)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to reopen group.')
+  }
+}
+
+async function enableShareLink() {
+  savingShare.value = true
+  try {
+    group.value = await auth.authedFetch<GroupDetailResponse>(
+      `${config.public.apiBase}/groups/${groupId.value}/share-link`,
+      { method: 'POST' },
+    )
+    snackbar.success(t.value.feedback.shareLinkEnabled)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to enable share link.')
+  } finally {
+    savingShare.value = false
+  }
+}
+
+async function rotateShareLink() {
+  const ok = await confirm({
+    title: t.value.feedback.confirmRotateShareTitle,
+    message: t.value.feedback.confirmRotateShareMsg,
+    confirmLabel: t.value.groups.rotateShareBtn,
+    tone: 'warning',
+  })
+  if (!ok) return
+  await enableShareLink()
+}
+
+async function disableShareLink() {
+  const ok = await confirm({
+    title: t.value.feedback.confirmDisableShareTitle,
+    message: t.value.feedback.confirmDisableShareMsg,
+    confirmLabel: t.value.groups.disableShareBtn,
+    tone: 'danger',
+  })
+  if (!ok) return
+  savingShare.value = true
+  try {
+    group.value = await auth.authedFetch<GroupDetailResponse>(
+      `${config.public.apiBase}/groups/${groupId.value}/share-link`,
+      { method: 'DELETE' },
+    )
+    snackbar.info(t.value.feedback.shareLinkDisabled)
+  } catch (err: any) {
+    snackbar.error(err?.data?.detail || 'Failed to disable share link.')
+  } finally {
+    savingShare.value = false
+  }
+}
+
+async function copyShareUrl() {
+  if (!shareUrl.value) return
+  try {
+    await navigator.clipboard.writeText(shareUrl.value)
+    snackbar.success(t.value.feedback.shareLinkCopied)
+  } catch {
+    snackbar.info(shareUrl.value)
   }
 }
 

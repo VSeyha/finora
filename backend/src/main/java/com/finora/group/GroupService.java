@@ -138,6 +138,21 @@ public class GroupService {
         return getGroupDetail(userId, groupId);
     }
 
+    @Transactional
+    public GroupDtos.GroupDetailResponse unarchiveGroup(UUID userId, UUID groupId) {
+        GroupMember actor = requireActiveMember(userId, groupId);
+        if (actor.getRole() != GroupEnums.GroupRole.OWNER) {
+            throw FinoraException.forbidden("owner-required", "Only the group owner can reopen an archived group.");
+        }
+        ExpenseGroup group = requireGroup(groupId);
+        if (group.getStatus() == GroupEnums.GroupStatus.ARCHIVED) {
+            group.setStatus(GroupEnums.GroupStatus.ACTIVE);
+            group.setArchivedAt(null);
+            groupRepository.save(group);
+        }
+        return getGroupDetail(userId, groupId);
+    }
+
     @Transactional(readOnly = true)
     public List<GroupDtos.GroupListItem> listMyGroups(UUID userId, boolean includeArchived) {
         List<GroupMember> myMemberships = memberRepository.findByUserIdAndStatus(userId, GroupEnums.MemberStatus.ACTIVE);
@@ -347,7 +362,7 @@ public class GroupService {
         return new GroupDtos.GroupDetailResponse(
                 group.getId(), group.getName(), group.getDescription(),
                 group.getCurrencyCode(), symbol, group.getStartDate(), group.getEndDate(),
-                group.getStatus(), actor.getRole(), actor.getId(),
+                group.getStatus(), actor.getRole(), actor.getId(), group.getShareToken(),
                 snap.activeRegisteredCount(), snap.activeGuestCount(), snap.postedExpenseCount(),
                 MoneyMath.formatAmount(snap.totalExpenses(), digits),
                 MoneyMath.formatAmount(snap.totalOutstandingDebt(), digits),
@@ -631,6 +646,126 @@ public class GroupService {
         } else {
             memberRepository.delete(target);
         }
+    }
+
+    // --- Read-Only Guest Shareable View Links ---
+
+    @Transactional
+    public GroupDtos.GroupDetailResponse enableOrRotateShareLink(UUID actorUserId, UUID groupId) {
+        GroupMember actor = requireActiveMember(actorUserId, groupId);
+        requireOwnerOrAdmin(actor);
+        ExpenseGroup group = requireGroup(groupId);
+        group.setShareToken(AuthService.generateOpaqueToken());
+        group.setShareEnabledAt(Instant.now());
+        groupRepository.save(group);
+        return getGroupDetail(actorUserId, groupId);
+    }
+
+    @Transactional
+    public GroupDtos.GroupDetailResponse disableShareLink(UUID actorUserId, UUID groupId) {
+        GroupMember actor = requireActiveMember(actorUserId, groupId);
+        requireOwnerOrAdmin(actor);
+        ExpenseGroup group = requireGroup(groupId);
+        group.setShareToken(null);
+        group.setShareEnabledAt(null);
+        groupRepository.save(group);
+        return getGroupDetail(actorUserId, groupId);
+    }
+
+    @Transactional(readOnly = true)
+    public GroupDtos.PublicGroupShareResponse getPublicSharedGroup(String rawToken) {
+        if (rawToken == null || rawToken.isBlank()) {
+            throw FinoraException.notFound("share-link-not-found", "This shared group link is invalid or disabled.");
+        }
+        ExpenseGroup group = groupRepository.findByShareToken(rawToken.trim())
+                .orElseThrow(() -> FinoraException.notFound("share-link-not-found", "This shared group link is invalid or disabled."));
+
+        Currency currency = currencyRepository.findById(group.getCurrencyCode()).orElse(null);
+        int digits = currency != null ? currency.getMinorUnitDigits() : 2;
+        String symbol = currency != null ? currency.getSymbol() : group.getCurrencyCode();
+
+        GroupFinancialSnapshot snap = computeSnapshot(group, digits, symbol);
+        Map<UUID, GroupMember> memberMap = snap.members().stream()
+                .collect(Collectors.toMap(GroupMember::getId, Function.identity()));
+        Map<UUID, List<GroupExpenseSplit>> splitsByExpense = snap.allSplits().stream()
+                .collect(Collectors.groupingBy(GroupExpenseSplit::getExpenseId));
+
+        List<GroupDtos.PublicMemberBalance> publicBalances = snap.balanceDtos().stream()
+                .map(b -> new GroupDtos.PublicMemberBalance(
+                        b.displayName(), b.memberType(), b.totalPaid(), b.totalShare(),
+                        b.confirmedSent(), b.confirmedReceived(), b.netBalance()
+                ))
+                .toList();
+
+        List<GroupDtos.PublicSuggestion> publicSuggestions = snap.suggestionDtos().stream()
+                .map(s -> new GroupDtos.PublicSuggestion(
+                        s.fromMemberName(), s.toMemberName(), s.amount(), s.currencySymbol()
+                ))
+                .toList();
+
+        List<GroupDtos.PublicExpense> publicExpenses = snap.expenses().stream()
+                .map(e -> {
+                    GroupMember payer = memberMap.get(e.getPaidByMemberId());
+                    List<GroupDtos.PublicExpenseSplit> spDtos = splitsByExpense.getOrDefault(e.getId(), List.of()).stream()
+                            .map(sp -> {
+                                GroupMember pm = memberMap.get(sp.getMemberId());
+                                return new GroupDtos.PublicExpenseSplit(
+                                        pm != null ? pm.getDisplayName() : "Member",
+                                        pm != null ? pm.getMemberType() : GroupEnums.MemberType.REGISTERED,
+                                        MoneyMath.formatAmount(sp.getShareAmount(), digits),
+                                        sp.getPercentage() != null ? sp.getPercentage().stripTrailingZeros().toPlainString() : null
+                                );
+                            })
+                            .toList();
+                    return new GroupDtos.PublicExpense(
+                            e.getDescription(),
+                            payer != null ? payer.getDisplayName() : "Member",
+                            MoneyMath.formatAmount(e.getAmount(), digits),
+                            symbol,
+                            e.getSplitType(),
+                            e.getExpenseDate(),
+                            e.getCategoryName(),
+                            e.getNotes(),
+                            e.getStatus(),
+                            spDtos
+                    );
+                })
+                .toList();
+
+        List<GroupDtos.PublicSettlement> publicSettlements = snap.settlements().stream()
+                .map(s -> {
+                    GroupMember fromM = memberMap.get(s.getFromMemberId());
+                    GroupMember toM = memberMap.get(s.getToMemberId());
+                    return new GroupDtos.PublicSettlement(
+                            fromM != null ? fromM.getDisplayName() : "Member",
+                            toM != null ? toM.getDisplayName() : "Member",
+                            MoneyMath.formatAmount(s.getAmount(), digits),
+                            symbol,
+                            s.getPaymentDate(),
+                            s.getPaymentMethod(),
+                            s.getStatus()
+                    );
+                })
+                .toList();
+
+        return new GroupDtos.PublicGroupShareResponse(
+                group.getName(),
+                group.getDescription(),
+                group.getCurrencyCode(),
+                symbol,
+                group.getStartDate(),
+                group.getEndDate(),
+                group.getStatus(),
+                snap.activeRegisteredCount(),
+                snap.activeGuestCount(),
+                snap.postedExpenseCount(),
+                MoneyMath.formatAmount(snap.totalExpenses(), digits),
+                MoneyMath.formatAmount(snap.totalOutstandingDebt(), digits),
+                publicBalances,
+                publicSuggestions,
+                publicExpenses,
+                publicSettlements
+        );
     }
 
     // --- Shared Helpers & Snapshot Engine ---

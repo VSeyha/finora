@@ -50,6 +50,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/**",
                                 "/api/v1/currencies/**",
                                 "/api/v1/tools/**",
+                                "/api/v1/public/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",

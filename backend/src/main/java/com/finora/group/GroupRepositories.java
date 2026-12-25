@@ -9,6 +9,7 @@ import java.util.UUID;
 
 interface ExpenseGroupRepository extends JpaRepository<ExpenseGroup, UUID> {
     List<ExpenseGroup> findByIdInOrderByCreatedAtDesc(Collection<UUID> ids);
+    Optional<ExpenseGroup> findByShareToken(String shareToken);
 }
 
 interface GroupMemberRepository extends JpaRepository<GroupMember, UUID> {

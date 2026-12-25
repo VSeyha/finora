@@ -219,6 +219,7 @@ public final class GroupDtos {
             GroupEnums.GroupStatus status,
             GroupEnums.GroupRole myRole,
             UUID myMemberId,
+            String shareToken,
             int activeMemberCount,
             int guestCount,
             int expenseCount,
@@ -241,5 +242,72 @@ public final class GroupDtos {
             String totalReceivableInBase,
             String totalPayableInBase,
             String netGroupPositionInBase
+    ) {}
+
+    // Privacy-safe public read-only view (zero emails, phones, or internal user IDs)
+    public record PublicMemberBalance(
+            String displayName,
+            GroupEnums.MemberType memberType,
+            String totalPaid,
+            String totalShare,
+            String confirmedSent,
+            String confirmedReceived,
+            String netBalance
+    ) {}
+
+    public record PublicSuggestion(
+            String fromMemberName,
+            String toMemberName,
+            String amount,
+            String currencySymbol
+    ) {}
+
+    public record PublicExpenseSplit(
+            String memberName,
+            GroupEnums.MemberType memberType,
+            String shareAmount,
+            String percentage
+    ) {}
+
+    public record PublicExpense(
+            String description,
+            String paidByName,
+            String amount,
+            String currencySymbol,
+            GroupEnums.SplitType splitType,
+            LocalDate expenseDate,
+            String categoryName,
+            String notes,
+            GroupEnums.ExpenseStatus status,
+            List<PublicExpenseSplit> splits
+    ) {}
+
+    public record PublicSettlement(
+            String fromMemberName,
+            String toMemberName,
+            String amount,
+            String currencySymbol,
+            LocalDate paymentDate,
+            GroupEnums.PaymentMethod paymentMethod,
+            GroupEnums.SettlementStatus status
+    ) {}
+
+    public record PublicGroupShareResponse(
+            String name,
+            String description,
+            String currencyCode,
+            String currencySymbol,
+            LocalDate startDate,
+            LocalDate endDate,
+            GroupEnums.GroupStatus status,
+            int activeMemberCount,
+            int guestCount,
+            int expenseCount,
+            String totalExpenses,
+            String totalOutstandingDebt,
+            List<PublicMemberBalance> balances,
+            List<PublicSuggestion> suggestions,
+            List<PublicExpense> expenses,
+            List<PublicSettlement> settlements
     ) {}
 }

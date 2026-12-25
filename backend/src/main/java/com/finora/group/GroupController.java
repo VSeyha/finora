@@ -79,6 +79,30 @@ public class GroupController {
         return groupService.archiveGroup(user.id(), groupId);
     }
 
+    @PostMapping("/{groupId}/unarchive")
+    public GroupDtos.GroupDetailResponse unarchiveGroup(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID groupId
+    ) {
+        return groupService.unarchiveGroup(user.id(), groupId);
+    }
+
+    @PostMapping("/{groupId}/share-link")
+    public GroupDtos.GroupDetailResponse enableOrRotateShareLink(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID groupId
+    ) {
+        return groupService.enableOrRotateShareLink(user.id(), groupId);
+    }
+
+    @DeleteMapping("/{groupId}/share-link")
+    public GroupDtos.GroupDetailResponse disableShareLink(
+            @AuthenticationPrincipal AuthenticatedUser user,
+            @PathVariable UUID groupId
+    ) {
+        return groupService.disableShareLink(user.id(), groupId);
+    }
+
     // --- Registered Members, Invitations & Guests ---
 
     @PostMapping("/{groupId}/invitations")
