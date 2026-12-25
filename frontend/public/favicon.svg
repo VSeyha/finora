@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
+  <defs>
+    <linearGradient id="finora-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#10B981" />
+      <stop offset="55%" stop-color="#059669" />
+      <stop offset="100%" stop-color="#047857" />
+    </linearGradient>
+    <linearGradient id="finora-shine" x1="12" y1="6" x2="48" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Rounded Squircle Background -->
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#finora-bg)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="14.25" stroke="url(#finora-shine)" stroke-width="1.5" />
+
+  <!-- Geometric Finora 'F' Monogram -->
+  <!-- Vertical Stem -->
+  <rect x="19" y="15" width="8.5" height="34" rx="4.25" fill="#FFFFFF" />
+  <!-- Top Bar -->
+  <rect x="19" y="15" width="27" height="8.5" rx="4.25" fill="#FFFFFF" />
+  <!-- Middle Bar -->
+  <rect x="19" y="29" width="20" height="8" rx="4" fill="#FFFFFF" />
+  <!-- Growth Accent Dot -->
+  <circle cx="44" cy="33" r="4" fill="#A7F3D0" />
+</svg>
