@@ -121,10 +121,7 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function fetchProfile() {
-    const res = await $fetch<UserProfile>(`${apiBase()}/users/me`, {
-      headers: authHeaders(),
-      credentials: 'include',
-    })
+    const res = await authedFetch<UserProfile>(`${apiBase()}/users/me`)
     profile.value = res
     user.value = {
       id: res.id,
@@ -138,22 +135,50 @@ export const useAuthStore = defineStore('auth', () => {
     return res
   }
 
+  async function updateProfile(payload: {
+    fullName?: string
+    email?: string
+    profileImageUrl?: string
+  }) {
+    const res = await authedFetch<UserProfile>(`${apiBase()}/users/me`, {
+      method: 'PATCH',
+      body: payload,
+    })
+    profile.value = res
+    if (user.value) {
+      user.value.fullName = res.fullName
+      user.value.email = res.email
+    }
+    return res
+  }
+
+  async function changePassword(payload: {
+    currentPassword: string
+    newPassword: string
+    passwordConfirmation: string
+  }) {
+    return await authedFetch<{ message: string }>(`${apiBase()}/users/me/change-password`, {
+      method: 'POST',
+      body: payload,
+    })
+  }
+
   async function updatePreferences(payload: {
     baseCurrencyCode?: string
     dateFormat?: string
     numberFormat?: string
     timezone?: string
+    preferredLanguage?: string
   }) {
-    const res = await $fetch<UserProfile>(`${apiBase()}/users/me/preferences`, {
+    const res = await authedFetch<UserProfile>(`${apiBase()}/users/me/preferences`, {
       method: 'PATCH',
-      headers: authHeaders(),
       body: payload,
-      credentials: 'include',
     })
     profile.value = res
     if (user.value) {
       user.value.baseCurrencyCode = res.baseCurrencyCode
       user.value.timezone = res.timezone
+      user.value.preferredLanguage = res.preferredLanguage
     }
     return res
   }
@@ -171,6 +196,8 @@ export const useAuthStore = defineStore('auth', () => {
     refreshSession,
     logout,
     fetchProfile,
+    updateProfile,
+    changePassword,
     updatePreferences,
   }
 })

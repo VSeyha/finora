@@ -37,6 +37,15 @@ public class UserController {
         return userService.updatePreferences(currentUser.id(), request);
     }
 
+    @PostMapping("/me/change-password")
+    public ResponseEntity<java.util.Map<String, String>> changePassword(
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
+            @Valid @RequestBody UserDtos.ChangePasswordRequest request
+    ) {
+        userService.changePassword(currentUser.id(), request);
+        return ResponseEntity.ok(java.util.Map.of("message", "Password updated successfully."));
+    }
+
     @PostMapping("/me/deactivate")
     public ResponseEntity<Void> deactivate(@AuthenticationPrincipal AuthenticatedUser currentUser) {
         userService.deactivateAccount(currentUser.id());

@@ -52,10 +52,8 @@ export function useI18n() {
       if (auth.isAuthenticated) {
         try {
           const config = useRuntimeConfig()
-          await $fetch(`${config.public.apiBase}/users/me`, {
+          await auth.authedFetch(`${config.public.apiBase}/users/me/preferences`, {
             method: 'PATCH',
-            headers: auth.authHeaders(),
-            credentials: 'include',
             body: { preferredLanguage: next },
           })
           if (auth.user) auth.user.preferredLanguage = next

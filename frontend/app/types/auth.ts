@@ -64,6 +64,7 @@ export interface InviteValidationResponse {
 }
 
 export interface UserProfile extends AuthUser {
+  defaultAdmin: boolean
   profileImageUrl: string | null
   dateFormat: string
   numberFormat: string
