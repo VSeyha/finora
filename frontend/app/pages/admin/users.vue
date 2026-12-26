@@ -173,7 +173,8 @@
             <UButton
               color="neutral"
               variant="outline"
-              class="h-9 w-full @[760px]:w-auto justify-center whitespace-nowrap px-4 shrink-0"
+              class="h-9 
+              -full @[760px]:w-auto justify-center whitespace-nowrap px-4 shrink-0"
               @click="loadUsers(0)"
             >
               {{ t.admin.filter }}

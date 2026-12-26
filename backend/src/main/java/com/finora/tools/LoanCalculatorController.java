@@ -22,4 +22,11 @@ public class LoanCalculatorController {
     ) {
         return loanCalculatorService.calculate(request);
     }
+
+    @PostMapping("/loan-affordability")
+    public LoanCalculatorService.LoanAffordabilityResponse assessAffordability(
+            @Valid @RequestBody LoanCalculatorService.LoanAffordabilityRequest request
+    ) {
+        return loanCalculatorService.assessAffordability(request);
+    }
 }
