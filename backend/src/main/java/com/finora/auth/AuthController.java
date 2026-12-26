@@ -81,7 +81,7 @@ public class AuthController {
     ) {
         authService.requestPasswordReset(request);
         return ResponseEntity.ok(Map.of(
-                "message", "If an active account exists for that email, a password reset link has been sent."
+                "message", "If an active account with an email address exists for that username, a password reset link has been sent."
         ));
     }
 

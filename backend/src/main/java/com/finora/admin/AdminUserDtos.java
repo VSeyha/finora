@@ -63,7 +63,9 @@ public final class AdminUserDtos {
 
     public record AdminCreateUserRequest(
             @NotBlank @Size(min = 2, max = 120) String fullName,
-            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank(message = "Username is required")
+            @Size(min = 2, max = 255, message = "Username must be between 2 and 255 characters")
+            String email,
             @NotBlank @Size(min = 8, max = 128)
             @Pattern(regexp = "^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d).+$",
                      message = "Password must contain uppercase, lowercase, and a digit")
@@ -77,7 +79,7 @@ public final class AdminUserDtos {
     public record UpdateUserRoleRequest(@NotNull UserRole role) {}
 
     public record CreateInviteRequest(
-            @Email(message = "Email must be valid") @Size(max = 255) String email,
+            @Size(max = 255, message = "Username must be at most 255 characters") String email,
             UserRole role,
             @Min(1) @Max(720) Integer expiresInHours,
             @Size(max = 255) String note

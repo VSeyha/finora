@@ -63,12 +63,18 @@ public class UserService {
         }
         if (request.email() != null && !request.email().isBlank()) {
             String normalizedEmail = request.email().trim().toLowerCase();
+            if (normalizedEmail.length() < 2 || normalizedEmail.length() > 255) {
+                throw FinoraException.badRequest(
+                        "invalid-username",
+                        "Username must be between 2 and 255 characters."
+                );
+            }
             if (!normalizedEmail.equalsIgnoreCase(user.getEmail())) {
                 if (normalizedEmail.equalsIgnoreCase(defaultAdminEmail)
                         || userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
                     throw FinoraException.conflict(
                             "email-already-exists",
-                            "An account with this email address already exists."
+                            "An account with this username already exists."
                     );
                 }
                 user.setEmail(normalizedEmail);

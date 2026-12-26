@@ -44,7 +44,11 @@ public class AdminInviteService {
         UserInvite invite = new UserInvite();
         invite.setTokenHash(AuthService.sha256Hex(rawToken));
         if (request.email() != null && !request.email().isBlank()) {
-            invite.setEmail(request.email().trim().toLowerCase());
+            String normalized = request.email().trim().toLowerCase();
+            if (normalized.length() < 2 || normalized.length() > 255) {
+                throw FinoraException.badRequest("invalid-username", "Username must be between 2 and 255 characters.");
+            }
+            invite.setEmail(normalized);
         }
         invite.setRole(request.role() != null ? request.role() : UserRole.USER);
         if (request.note() != null && !request.note().isBlank()) {

@@ -73,7 +73,10 @@
           <UFormField :label="t.settings.profileEmail" required>
             <UInput
               v-model="profileForm.email"
-              type="email"
+              type="text"
+              autocomplete="username"
+              minlength="2"
+              maxlength="255"
               class="w-full"
               :disabled="isDefaultAdmin"
               required

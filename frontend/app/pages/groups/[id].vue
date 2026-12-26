@@ -530,7 +530,7 @@
             <h3 class="font-semibold text-sm text-slate-900">{{ t.groups.inviteMemberTitle }}</h3>
             <form class="space-y-3" @submit.prevent="inviteMember">
               <UFormField :label="t.groups.userEmail" required>
-                <UInput v-model="inviteForm.email" type="email" placeholder="friend@finora.app" class="w-full" required />
+                <UInput v-model="inviteForm.email" type="text" placeholder="friend" minlength="2" maxlength="255" class="w-full" required />
               </UFormField>
               <UFormField :label="t.groups.groupRole">
                 <select v-model="inviteForm.role" class="w-full h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">
@@ -551,7 +551,7 @@
               </UFormField>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <UFormField :label="t.groups.guestEmailOptional">
-                  <UInput v-model="guestForm.email" type="email" placeholder="dara@example.com" class="w-full" />
+                  <UInput v-model="guestForm.email" type="text" placeholder="dara" maxlength="255" class="w-full" />
                 </UFormField>
                 <UFormField :label="t.groups.guestPhoneOptional">
                   <UInput v-model="guestForm.phone" placeholder="+855 ..." class="w-full" />

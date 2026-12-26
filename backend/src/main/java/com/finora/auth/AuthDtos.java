@@ -1,6 +1,5 @@
 package com.finora.auth;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -17,9 +16,8 @@ public final class AuthDtos {
             @Size(min = 2, max = 120, message = "Full name must be between 2 and 120 characters")
             String fullName,
 
-            @NotBlank(message = "Email is required")
-            @Email(message = "Email must be valid")
-            @Size(max = 255)
+            @NotBlank(message = "Username is required")
+            @Size(min = 2, max = 255, message = "Username must be between 2 and 255 characters")
             String email,
 
             @NotBlank(message = "Password is required")
@@ -58,8 +56,8 @@ public final class AuthDtos {
     ) {}
 
     public record LoginRequest(
-            @NotBlank(message = "Email is required")
-            @Email(message = "Email must be valid")
+            @NotBlank(message = "Username is required")
+            @Size(max = 255, message = "Username must be at most 255 characters")
             String email,
 
             @NotBlank(message = "Password is required")
@@ -67,8 +65,8 @@ public final class AuthDtos {
     ) {}
 
     public record ForgotPasswordRequest(
-            @NotBlank(message = "Email is required")
-            @Email(message = "Email must be valid")
+            @NotBlank(message = "Username is required")
+            @Size(max = 255, message = "Username must be at most 255 characters")
             String email
     ) {}
 

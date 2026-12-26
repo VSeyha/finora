@@ -108,8 +108,11 @@ public class AdminUserService {
     @Transactional
     public AdminUserDtos.AdminUserSummary createUser(UUID adminId, AdminUserDtos.AdminCreateUserRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
+        if (normalizedEmail.length() < 2 || normalizedEmail.length() > 255) {
+            throw FinoraException.badRequest("invalid-username", "Username must be between 2 and 255 characters.");
+        }
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw FinoraException.conflict("email-already-exists", "An account with this email already exists.");
+            throw FinoraException.conflict("email-already-exists", "An account with this username already exists.");
         }
 
         String baseCurrency = (request.baseCurrencyCode() == null || request.baseCurrencyCode().isBlank())

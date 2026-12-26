@@ -11,7 +11,7 @@
 
     <form class="space-y-4" @submit.prevent="handleLogin">
       <UFormField :label="t.auth.email" required>
-        <UInput v-model="email" type="email" placeholder="you@example.com" class="w-full" required />
+        <UInput v-model="email" type="text" autocomplete="username" placeholder="seyha" maxlength="255" class="w-full" required />
       </UFormField>
 
       <UFormField :label="t.auth.password" required>
@@ -61,7 +61,7 @@ async function handleLogin() {
     }
     await navigateTo('/')
   } catch (err: any) {
-    errorMsg.value = err?.data?.detail || 'Invalid email or password.'
+    errorMsg.value = err?.data?.detail || 'Invalid username or password.'
   }
 }
 </script>

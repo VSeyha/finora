@@ -32,13 +32,15 @@ public final class GroupDtos {
     ) {}
 
     public record InviteMemberRequest(
-            @NotBlank @Email @Size(max = 255) String email,
+            @NotBlank(message = "Username is required")
+            @Size(min = 2, max = 255, message = "Username must be between 2 and 255 characters")
+            String email,
             GroupEnums.GroupRole role
     ) {}
 
     public record AddGuestRequest(
             @NotBlank @Size(max = 150) String displayName,
-            @Email @Size(max = 255) String email,
+            @Size(max = 255, message = "Username must be at most 255 characters") String email,
             @Size(max = 50) String phone,
             @Size(max = 500) String notes
     ) {}

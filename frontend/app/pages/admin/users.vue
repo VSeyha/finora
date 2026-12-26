@@ -122,7 +122,7 @@
               <UInput v-model="createForm.fullName" placeholder="Dara Sok" class="w-full" required />
             </UFormField>
             <UFormField :label="t.auth.email" required>
-              <UInput v-model="createForm.email" type="email" placeholder="dara@finora.app" class="w-full" required />
+              <UInput v-model="createForm.email" type="text" placeholder="dara" minlength="2" maxlength="255" class="w-full" required />
             </UFormField>
             <UFormField :label="t.auth.password" :hint="t.auth.passwordHint" required>
               <UInput v-model="createForm.password" type="password" placeholder="••••••••" class="w-full" required />
@@ -351,7 +351,7 @@
           </div>
           <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" @submit.prevent="createInvite">
             <UFormField :label="t.admin.inviteEmailOptional">
-              <UInput v-model="inviteForm.email" type="email" placeholder="friend@example.com" class="w-full" />
+              <UInput v-model="inviteForm.email" type="text" placeholder="friend" maxlength="255" class="w-full" />
             </UFormField>
             <UFormField :label="t.admin.role">
               <USelect v-model="inviteForm.role" :items="['USER', 'ADMIN']" class="w-full" />

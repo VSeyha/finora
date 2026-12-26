@@ -1,6 +1,5 @@
 package com.finora.user;
 
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -50,8 +49,7 @@ public final class UserDtos {
             @Size(min = 2, max = 120, message = "Full name must be between 2 and 120 characters")
             String fullName,
 
-            @Email(message = "Email must be valid")
-            @Size(max = 255)
+            @Size(min = 2, max = 255, message = "Username must be between 2 and 255 characters")
             String email,
 
             @Size(max = 512)

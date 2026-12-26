@@ -189,4 +189,30 @@ class UserServiceTest {
                 .extracting(e -> ((FinoraException) e).getStatus())
                 .isEqualTo(HttpStatus.FORBIDDEN);
     }
+
+    @Test
+    void updateProfileAcceptsFreeTextUsernameAndRejectsTooShortUsername() {
+        UUID userId = UUID.randomUUID();
+        User u = new User();
+        u.setId(userId);
+        u.setFullName("Seyha Vet");
+        u.setEmail("seyha@finora.app");
+        u.setStatus(UserStatus.ACTIVE);
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(u));
+        when(userRepository.existsByEmailIgnoreCase("seyha vet")).thenReturn(false);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        var updated = userService.updateProfile(userId, new UserDtos.UpdateProfileRequest(
+                null, "  Seyha Vet  ", null, null, null
+        ));
+        assertThat(updated.email()).isEqualTo("seyha vet");
+
+        assertThatThrownBy(() -> userService.updateProfile(userId, new UserDtos.UpdateProfileRequest(
+                null, " x ", null, null, null
+        )))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
 }

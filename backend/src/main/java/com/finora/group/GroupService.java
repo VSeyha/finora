@@ -384,6 +384,9 @@ public class GroupService {
         ExpenseGroup group = requireActiveGroup(groupId);
 
         String email = req.email().trim().toLowerCase();
+        if (email.length() < 2 || email.length() > 255) {
+            throw FinoraException.badRequest("invalid-username", "Username must be between 2 and 255 characters.");
+        }
         GroupEnums.GroupRole inviteRole = req.role() == GroupEnums.GroupRole.ADMIN
                 ? GroupEnums.GroupRole.ADMIN
                 : GroupEnums.GroupRole.MEMBER;
@@ -398,7 +401,7 @@ public class GroupService {
             }
         }
         if (invitationRepository.existsByGroupIdAndEmailIgnoreCaseAndStatus(groupId, email, GroupEnums.InvitationStatus.PENDING)) {
-            throw FinoraException.conflict("invitation-already-pending", "An invitation is already pending for this email.");
+            throw FinoraException.conflict("invitation-already-pending", "An invitation is already pending for this username.");
         }
 
         GroupInvitation inv = new GroupInvitation();
@@ -452,7 +455,7 @@ public class GroupService {
                 .orElseThrow(() -> FinoraException.notFound("invitation-not-found", "Group invitation not found."));
 
         if (!inv.getEmail().equalsIgnoreCase(user.getEmail())) {
-            throw FinoraException.forbidden("invitation-mismatch", "This invitation belongs to a different email address.");
+            throw FinoraException.forbidden("invitation-mismatch", "This invitation belongs to a different username.");
         }
         if (!inv.isPendingAndUnexpired()) {
             throw FinoraException.conflict("invitation-unavailable", "This invitation is no longer valid.");
@@ -487,7 +490,7 @@ public class GroupService {
         GroupInvitation inv = invitationRepository.findById(invitationId)
                 .orElseThrow(() -> FinoraException.notFound("invitation-not-found", "Group invitation not found."));
         if (!inv.getEmail().equalsIgnoreCase(user.getEmail())) {
-            throw FinoraException.forbidden("invitation-mismatch", "This invitation belongs to a different email address.");
+            throw FinoraException.forbidden("invitation-mismatch", "This invitation belongs to a different username.");
         }
         if (inv.getStatus() == GroupEnums.InvitationStatus.PENDING) {
             inv.setStatus(GroupEnums.InvitationStatus.REJECTED);
@@ -514,9 +517,12 @@ public class GroupService {
         requireActiveGroup(groupId);
 
         String email = req.email() != null && !req.email().isBlank() ? req.email().trim().toLowerCase() : null;
+        if (email != null && (email.length() < 2 || email.length() > 255)) {
+            throw FinoraException.badRequest("invalid-username", "Username must be between 2 and 255 characters.");
+        }
         if (email != null && memberRepository.existsByGroupIdAndEmailIgnoreCaseAndMemberTypeAndStatusNot(
                 groupId, email, GroupEnums.MemberType.GUEST, GroupEnums.MemberStatus.REMOVED)) {
-            throw FinoraException.conflict("guest-email-exists", "An active guest with this email already exists in the group.");
+            throw FinoraException.conflict("guest-email-exists", "An active guest with this username already exists in the group.");
         }
 
         GroupMember guest = new GroupMember();
@@ -585,7 +591,7 @@ public class GroupService {
             throw FinoraException.conflict("guest-not-claimable", "This membership is not an active guest record.");
         }
         if (guest.getEmail() == null || !guest.getEmail().equalsIgnoreCase(user.getEmail())) {
-            throw FinoraException.forbidden("guest-email-mismatch", "Your verified Finora email does not match this guest record.");
+            throw FinoraException.forbidden("guest-email-mismatch", "Your Finora username does not match this guest record.");
         }
         if (memberRepository.findByGroupIdAndUserIdAndStatusNot(groupId, userId, GroupEnums.MemberStatus.REMOVED).isPresent()) {
             throw FinoraException.conflict("already-group-member", "Your account is already an active member of this group.");

@@ -105,8 +105,11 @@ public class AuthService {
         }
 
         String normalizedEmail = request.email().trim().toLowerCase();
+        if (normalizedEmail.length() < 2 || normalizedEmail.length() > 255) {
+            throw FinoraException.badRequest("invalid-username", "Username must be between 2 and 255 characters.");
+        }
         if (userRepository.existsByEmailIgnoreCase(normalizedEmail)) {
-            throw FinoraException.conflict("email-already-exists", "An account with this email address already exists.");
+            throw FinoraException.conflict("email-already-exists", "An account with this username already exists.");
         }
 
         String baseCurrency = (request.baseCurrencyCode() == null || request.baseCurrencyCode().isBlank())
@@ -180,10 +183,10 @@ public class AuthService {
     public SessionResult login(AuthDtos.LoginRequest request) {
         String normalizedEmail = request.email().trim().toLowerCase();
         User user = userRepository.findByEmailIgnoreCase(normalizedEmail)
-                .orElseThrow(() -> FinoraException.unauthorized("invalid-credentials", "Invalid email or password."));
+                .orElseThrow(() -> FinoraException.unauthorized("invalid-credentials", "Invalid username or password."));
 
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
-            throw FinoraException.unauthorized("invalid-credentials", "Invalid email or password.");
+            throw FinoraException.unauthorized("invalid-credentials", "Invalid username or password.");
         }
 
         if (user.getStatus() == UserStatus.PENDING) {
@@ -263,6 +266,11 @@ public class AuthService {
         userRepository.findByEmailIgnoreCase(normalizedEmail)
                 .filter(u -> u.getStatus() == UserStatus.ACTIVE)
                 .ifPresent(user -> {
+                    if (!looksLikeEmail(user.getEmail())) {
+                        log.warn("Password reset requested for non-email username '{}'; skipping email delivery.",
+                                user.getEmail());
+                        return;
+                    }
                     Instant now = Instant.now();
                     passwordResetTokenRepository.invalidateAllActiveByUserId(user.getId(), now);
 
@@ -345,6 +353,13 @@ public class AuthService {
             return "http://localhost:3000";
         }
         return primary.endsWith("/") ? primary.substring(0, primary.length() - 1) : primary;
+    }
+
+    static boolean looksLikeEmail(String value) {
+        if (value == null) return false;
+        String trimmed = value.trim();
+        int at = trimmed.indexOf('@');
+        return at > 0 && at == trimmed.lastIndexOf('@') && at < trimmed.length() - 1 && !trimmed.contains(" ");
     }
 
     public static String generateOpaqueToken() {

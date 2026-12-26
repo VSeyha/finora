@@ -275,4 +275,62 @@ class AuthServiceTest {
         assertThat(stored.getUsedAt()).isNotNull();
         verify(refreshTokenRepository).revokeAllByUserId(eq(userId), any(Instant.class));
     }
+
+    @Test
+    void registerAndLoginAcceptFreeTextUsername() {
+        var req = new AuthDtos.RegisterRequest(
+                "Dara Sok", "  Dara Sok 01  ", "StrongPass1", "StrongPass1", "USD", null, null
+        );
+        when(userRepository.existsByEmailIgnoreCase("dara sok 01")).thenReturn(false);
+        when(currencyRepository.existsByCodeAndActiveTrue("USD")).thenReturn(true);
+        when(userRepository.save(any(User.class))).thenAnswer(inv -> {
+            User u = inv.getArgument(0);
+            u.setId(UUID.randomUUID());
+            return u;
+        });
+
+        AuthService.RegisterResult result = authService.register(req);
+        assertThat(result.response().status()).isEqualTo("PENDING");
+
+        User activeUser = new User();
+        activeUser.setId(UUID.randomUUID());
+        activeUser.setFullName("Dara Sok");
+        activeUser.setEmail("dara sok 01");
+        activeUser.setPasswordHash(passwordEncoder.encode("StrongPass1"));
+        activeUser.setBaseCurrencyCode("USD");
+        activeUser.setStatus(UserStatus.ACTIVE);
+        when(userRepository.findByEmailIgnoreCase("dara sok 01")).thenReturn(Optional.of(activeUser));
+
+        AuthService.SessionResult session = authService.login(new AuthDtos.LoginRequest("Dara Sok 01", "StrongPass1"));
+        assertThat(session.response().user().email()).isEqualTo("dara sok 01");
+    }
+
+    @Test
+    void registerRejectsSingleCharacterTrimmedUsername() {
+        var req = new AuthDtos.RegisterRequest(
+                "Dara Sok", "  a  ", "StrongPass1", "StrongPass1", "USD", null, null
+        );
+
+        assertThatThrownBy(() -> authService.register(req))
+                .isInstanceOf(FinoraException.class)
+                .extracting(e -> ((FinoraException) e).getStatus())
+                .isEqualTo(HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void requestPasswordResetSkipsEmailDeliveryForNonEmailUsername() {
+        UUID userId = UUID.randomUUID();
+        User u = new User();
+        u.setId(userId);
+        u.setFullName("Dara Sok");
+        u.setEmail("dara_sok");
+        u.setStatus(UserStatus.ACTIVE);
+
+        when(userRepository.findByEmailIgnoreCase("dara_sok")).thenReturn(Optional.of(u));
+
+        authService.requestPasswordReset(new AuthDtos.ForgotPasswordRequest("dara_sok"));
+
+        verify(passwordResetTokenRepository, never()).save(any());
+        verify(emailService, never()).sendPasswordResetEmail(any(), any(), any());
+    }
 }

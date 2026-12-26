@@ -63,8 +63,11 @@
         >
           <UInput
             v-model="form.email"
-            type="email"
-            placeholder="you@example.com"
+            type="text"
+            autocomplete="username"
+            placeholder="seyha"
+            minlength="2"
+            maxlength="255"
             class="w-full"
             :disabled="Boolean(lockedEmail)"
             required

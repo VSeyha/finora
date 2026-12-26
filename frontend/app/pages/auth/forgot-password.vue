@@ -17,7 +17,7 @@
 
     <form class="space-y-4" @submit.prevent="handleForgot">
       <UFormField :label="t.auth.email" required>
-        <UInput v-model="email" type="email" placeholder="you@example.com" class="w-full" required />
+        <UInput v-model="email" type="text" autocomplete="username" placeholder="seyha" maxlength="255" class="w-full" required />
       </UFormField>
       <UButton type="submit" color="primary" block :loading="submitting">
         {{ successMsg ? t.auth.resendResetLink : t.auth.sendResetLink }}
