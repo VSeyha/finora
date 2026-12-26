@@ -12,7 +12,7 @@
           <input v-model="includeArchived" type="checkbox" class="rounded border-slate-300" @change="loadAccounts()">
           {{ t.accounts.showArchived }}
         </label>
-        <UButton color="primary" @click="showCreate = !showCreate">
+        <UButton color="primary" @click="() => { showCreate = !showCreate }">
           {{ showCreate ? t.accounts.closeForm : t.accounts.newAccount }}
         </UButton>
       </div>
@@ -82,7 +82,7 @@
         </div>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2 pt-2">
-          <UButton color="neutral" variant="ghost" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.accounts.createBtn }}</UButton>
         </div>
       </form>

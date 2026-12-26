@@ -379,7 +379,7 @@
         <div v-if="showSettlementForm" class="bg-white border border-emerald-200 rounded-xl p-5 sm:p-6 shadow-xs space-y-4">
           <div class="flex items-center justify-between">
             <h2 class="font-semibold text-slate-900">{{ t.groups.recordSettlementBtn }}</h2>
-            <UButton size="xs" color="neutral" variant="ghost" @click="showSettlementForm = false">{{ t.accounts.cancel }}</UButton>
+            <UButton size="xs" color="neutral" variant="ghost" @click="() => { showSettlementForm = false }">{{ t.accounts.cancel }}</UButton>
           </div>
           <form class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" @submit.prevent="submitSettlement">
             <UFormField :label="t.groups.fromDebtor" required>
@@ -426,7 +426,7 @@
             </UFormField>
 
             <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-              <UButton type="button" color="neutral" variant="ghost" @click="showSettlementForm = false">{{ t.accounts.cancel }}</UButton>
+              <UButton type="button" color="neutral" variant="ghost" @click="() => { showSettlementForm = false }">{{ t.accounts.cancel }}</UButton>
               <UButton type="submit" color="primary" :loading="saving">{{ t.groups.recordRepaymentBtn }}</UButton>
             </div>
           </form>

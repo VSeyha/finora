@@ -302,8 +302,8 @@
       </div>
 
       <div v-if="displayedRows.length > visibleCount" class="p-3 border-t border-slate-100 text-center">
-        <UButton size="xs" color="neutral" variant="outline" @click="visibleCount += 24">
-          Show more ({{ displayedRows.length - visibleCount }} remaining)
+        <UButton size="xs" color="neutral" variant="outline" @click="() => { visibleCount += 24 }">
+          {{ t.loan.showMore }} ({{ displayedRows.length - visibleCount }} {{ t.loan.remaining }})
         </UButton>
       </div>
     </div>

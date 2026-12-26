@@ -7,7 +7,7 @@
           {{ t.recurring.subtitle }}
         </p>
       </div>
-      <UButton color="primary" @click="showCreate = !showCreate">
+      <UButton color="primary" @click="() => { showCreate = !showCreate }">
         {{ showCreate ? t.recurring.closeForm : t.recurring.newRule }}
       </UButton>
     </div>
@@ -73,7 +73,7 @@
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" type="button" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.recurring.createBtn }}</UButton>
         </div>
       </form>

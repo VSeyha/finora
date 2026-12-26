@@ -7,7 +7,7 @@
           {{ t.categories.subtitle }}
         </p>
       </div>
-      <UButton color="primary" @click="showCreate = !showCreate">
+      <UButton color="primary" @click="() => { showCreate = !showCreate }">
         {{ showCreate ? t.categories.closeForm : t.categories.newCategory }}
       </UButton>
     </div>
@@ -40,7 +40,7 @@
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.categories.saveBtn }}</UButton>
         </div>
       </form>
@@ -52,7 +52,7 @@
         :color="activeTab === 'EXPENSE' ? 'primary' : 'neutral'"
         :variant="activeTab === 'EXPENSE' ? 'solid' : 'outline'"
         size="sm"
-        @click="activeTab = 'EXPENSE'"
+        @click="() => { activeTab = 'EXPENSE' }"
       >
         {{ t.categories.expenseTabs }} ({{ expenseCategories.length }})
       </UButton>
@@ -60,7 +60,7 @@
         :color="activeTab === 'INCOME' ? 'primary' : 'neutral'"
         :variant="activeTab === 'INCOME' ? 'solid' : 'outline'"
         size="sm"
-        @click="activeTab = 'INCOME'"
+        @click="() => { activeTab = 'INCOME' }"
       >
         {{ t.categories.incomeTabs }} ({{ incomeCategories.length }})
       </UButton>

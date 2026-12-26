@@ -19,14 +19,14 @@
           <UButton
             v-if="activeTab === 'users'"
             color="primary"
-            @click="showCreate = !showCreate"
+            @click="() => { showCreate = !showCreate }"
           >
             {{ showCreate ? t.admin.closeForm : t.admin.createUserBtn }}
           </UButton>
           <UButton
             v-else
             color="primary"
-            @click="showInviteForm = !showInviteForm"
+            @click="() => { showInviteForm = !showInviteForm }"
           >
             {{ showInviteForm ? t.admin.closeForm : t.admin.generateInviteBtn }}
           </UButton>
@@ -134,7 +134,7 @@
               <USelect v-model="createForm.baseCurrencyCode" :items="['USD', 'KHR']" class="w-full" />
             </UFormField>
             <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-              <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+              <UButton color="neutral" variant="ghost" type="button" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
               <UButton type="submit" color="primary" :loading="saving">{{ t.admin.createUserBtn }}</UButton>
             </div>
           </form>
@@ -363,7 +363,7 @@
               <UInput v-model="inviteForm.note" placeholder="e.g. Family member" class="w-full" />
             </UFormField>
             <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
-              <UButton type="button" color="neutral" variant="ghost" @click="showInviteForm = false">{{ t.accounts.cancel }}</UButton>
+              <UButton type="button" color="neutral" variant="ghost" @click="() => { showInviteForm = false }">{{ t.accounts.cancel }}</UButton>
               <UButton type="submit" color="primary" :loading="savingInvite">{{ t.admin.createInviteBtn }}</UButton>
             </div>
           </form>

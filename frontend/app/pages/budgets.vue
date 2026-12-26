@@ -7,7 +7,7 @@
           {{ t.budgets.subtitle }}
         </p>
       </div>
-      <UButton color="primary" @click="showCreate = !showCreate">
+      <UButton color="primary" @click="() => { showCreate = !showCreate }">
         {{ showCreate ? t.budgets.closeForm : t.budgets.createBtn }}
       </UButton>
     </div>
@@ -50,13 +50,13 @@
             </select>
             <div class="flex items-center gap-2">
               <UInput v-model="row.allocatedAmount" type="number" step="0.01" min="0.01" :placeholder="t.budgets.limitPlaceholder" class="flex-1 sm:w-36" required />
-              <UButton size="xs" color="error" variant="ghost" type="button" @click="form.allocations.splice(idx, 1)">{{ t.budgets.remove }}</UButton>
+              <UButton size="xs" color="error" variant="ghost" type="button" @click="() => { form.allocations.splice(idx, 1) }">{{ t.budgets.remove }}</UButton>
             </div>
           </div>
         </div>
 
         <div class="flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" type="button" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.budgets.createBtn }}</UButton>
         </div>
       </form>

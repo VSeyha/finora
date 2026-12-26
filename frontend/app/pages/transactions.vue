@@ -7,7 +7,7 @@
           {{ t.transactions.subtitle }}
         </p>
       </div>
-      <UButton color="primary" @click="showForm = !showForm">
+      <UButton color="primary" @click="() => { showForm = !showForm }">
         {{ showForm ? t.transactions.closeForm : t.transactions.newTx }}
       </UButton>
     </div>
@@ -28,7 +28,7 @@
           size="sm"
           :color="mode === tab ? 'primary' : 'neutral'"
           :variant="mode === tab ? 'solid' : 'outline'"
-          @click="mode = tab"
+          @click="() => { mode = tab }"
         >
           {{ tab === 'EXPENSE' ? t.transactions.expense : tab === 'INCOME' ? t.transactions.income : t.transactions.transfer }}
         </UButton>
@@ -67,7 +67,7 @@
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showForm = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="() => { showForm = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">
             {{ mode === 'INCOME' ? t.transactions.recordIncome : t.transactions.recordExpense }}
           </UButton>
@@ -111,7 +111,7 @@
         </UFormField>
 
         <div class="sm:col-span-2 lg:col-span-3 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" @click="showForm = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" @click="() => { showForm = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.transactions.executeTransfer }}</UButton>
         </div>
       </form>

@@ -7,7 +7,7 @@
           {{ t.savings.subtitle }}
         </p>
       </div>
-      <UButton color="primary" @click="showCreate = !showCreate">
+      <UButton color="primary" @click="() => { showCreate = !showCreate }">
         {{ showCreate ? t.savings.closeForm : t.savings.newGoal }}
       </UButton>
     </div>
@@ -33,7 +33,7 @@
           <UInput v-model="goalForm.deadline" type="date" class="w-full" />
         </UFormField>
         <div class="sm:col-span-2 lg:col-span-4 flex justify-end gap-2">
-          <UButton color="neutral" variant="ghost" type="button" @click="showCreate = false">{{ t.accounts.cancel }}</UButton>
+          <UButton color="neutral" variant="ghost" type="button" @click="() => { showCreate = false }">{{ t.accounts.cancel }}</UButton>
           <UButton type="submit" color="primary" :loading="saving">{{ t.savings.createBtn }}</UButton>
         </div>
       </form>
@@ -83,13 +83,13 @@
             <UInput v-model="contribForm.amount" type="number" step="0.01" min="0.01" :placeholder="t.transactions.amount" size="sm" required />
             <div class="flex gap-1.5">
               <UButton type="submit" color="primary" size="xs" :loading="saving">{{ t.savings.contribute }}</UButton>
-              <UButton type="button" color="neutral" variant="ghost" size="xs" @click="contributingGoalId = null">{{ t.accounts.cancel }}</UButton>
+              <UButton type="button" color="neutral" variant="ghost" size="xs" @click="() => { contributingGoalId = null }">{{ t.accounts.cancel }}</UButton>
             </div>
           </form>
         </div>
 
         <div v-else class="flex justify-end pt-1">
-          <UButton size="xs" color="primary" variant="soft" @click="contributingGoalId = g.id">
+          <UButton size="xs" color="primary" variant="soft" @click="() => { contributingGoalId = g.id }">
             {{ t.savings.addContrib }}
           </UButton>
         </div>
