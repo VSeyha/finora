@@ -214,7 +214,7 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <div class="font-semibold text-sm text-slate-900 truncate">{{ tx.description || tx.categoryName || tx.type }}</div>
-              <div class="text-xs text-slate-500 mt-0.5">{{ formatTransactionDateTime(tx.transactionDate) }} · {{ tx.accountName }}</div>
+              <div class="text-xs text-slate-500 mt-0.5">{{ formatTransactionDateTime(tx.transactionDate, locale) }} · {{ tx.accountName }}</div>
             </div>
             <div
               class="font-bold text-sm whitespace-nowrap shrink-0"
@@ -262,7 +262,7 @@
               </td>
             </tr>
             <tr v-for="tx in pageData.content" :key="tx.id" class="hover:bg-slate-50/70">
-              <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ formatTransactionDateTime(tx.transactionDate) }}</td>
+              <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ formatTransactionDateTime(tx.transactionDate, locale) }}</td>
               <td class="px-4 py-3 font-medium text-slate-900">{{ tx.description || '—' }}</td>
               <td class="px-4 py-3 text-slate-600">{{ tx.categoryName || t.transactions.internalTransfer }}</td>
               <td class="px-4 py-3 text-slate-600">{{ tx.accountName }}</td>
@@ -314,7 +314,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const config = useRuntimeConfig()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 const cache = useApiCache()

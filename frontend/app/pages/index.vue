@@ -183,7 +183,7 @@
         <div v-for="tx in summary.recentTransactions" :key="tx.id" class="py-2.5 flex items-center justify-between gap-3 text-sm">
           <div class="min-w-0">
             <div class="font-medium text-slate-900 truncate">{{ tx.description || tx.categoryName || tx.type }}</div>
-            <div class="text-xs text-slate-500">{{ formatTransactionDateTime(tx.transactionDate) }} · {{ tx.categoryName || t.transactions.transfer }} · {{ tx.accountName }}</div>
+            <div class="text-xs text-slate-500">{{ formatTransactionDateTime(tx.transactionDate, locale) }} · {{ tx.categoryName || t.transactions.transfer }} · {{ tx.accountName }}</div>
           </div>
           <div class="font-semibold whitespace-nowrap"
                :class="tx.type === 'INCOME' || tx.type === 'TRANSFER_IN' ? 'text-emerald-700' : 'text-slate-900'">
@@ -203,7 +203,7 @@ definePageMeta({ middleware: 'auth' })
 
 const auth = useAuthStore()
 const config = useRuntimeConfig()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const cache = useApiCache()
 const trendMonths = ref(6)
 const summary = ref<DashboardSummary | null>(null)

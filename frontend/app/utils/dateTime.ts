@@ -9,16 +9,37 @@ export function nowLocalDateTimeInput(): string {
 }
 
 /**
- * Formats an ISO LocalDateTime string (e.g. "2026-12-30T09:30:00" or "2026-12-30T09:30")
- * into a clean readable timestamp ("2026-12-30 09:30").
+ * Formats an ISO LocalDateTime string (e.g. "2026-12-30T09:30:00" or "2026-12-30")
+ * into a localized date & time string matching the active app locale:
+ * - English ("en"): "Dec 30, 2026, 9:30 AM"
+ * - Khmer ("km"):   "30 ធ្នូ 2026, 9:30 AM"
  */
-export function formatTransactionDateTime(value?: string | null): string {
+export function formatTransactionDateTime(value?: string | null, locale: string = 'en'): string {
   if (!value) return '—'
   const trimmed = value.trim()
-  if (trimmed.length === 10 && !trimmed.includes('T')) {
-    return `${trimmed} 00:00`
+
+  // Parse wall-clock components directly so LocalDateTime never shifts across timezones
+  const match = trimmed.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2}))?)?/)
+  if (!match) {
+    const parsed = new Date(trimmed)
+    if (Number.isNaN(parsed.getTime())) return trimmed
+    return new Intl.DateTimeFormat(locale === 'km' ? 'km-KH' : 'en-US', {
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(parsed)
   }
-  const normalized = trimmed.replace('T', ' ')
-  // Strip seconds / timezone suffix if present -> YYYY-MM-DD HH:mm
-  return normalized.length >= 16 ? normalized.slice(0, 16) : normalized
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const hour = match[4] !== undefined ? Number(match[4]) : 0
+  const minute = match[5] !== undefined ? Number(match[5]) : 0
+  const second = match[6] !== undefined ? Number(match[6]) : 0
+
+  const localDate = new Date(year, month - 1, day, hour, minute, second)
+  const bcp47 = locale === 'km' ? 'km-KH' : 'en-US'
+  return new Intl.DateTimeFormat(bcp47, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(localDate)
 }
