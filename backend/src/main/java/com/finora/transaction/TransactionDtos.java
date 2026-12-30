@@ -1,10 +1,13 @@
 package com.finora.transaction;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.finora.common.config.FlexibleLocalDateTimeDeserializer;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -26,8 +29,9 @@ public final class TransactionDtos {
             @DecimalMin(value = "0.0001", message = "Amount must be greater than zero")
             BigDecimal amount,
 
-            @NotNull(message = "Transaction date is required")
-            LocalDate transactionDate,
+            @NotNull(message = "Transaction date and time is required")
+            @JsonDeserialize(using = FlexibleLocalDateTimeDeserializer.class)
+            LocalDateTime transactionDate,
 
             @Size(max = 500, message = "Description cannot exceed 500 characters")
             String description,
@@ -43,7 +47,8 @@ public final class TransactionDtos {
             @DecimalMin(value = "0.0001", message = "Amount must be greater than zero")
             BigDecimal amount,
 
-            LocalDate transactionDate,
+            @JsonDeserialize(using = FlexibleLocalDateTimeDeserializer.class)
+            LocalDateTime transactionDate,
 
             @Size(max = 500, message = "Description cannot exceed 500 characters")
             String description
@@ -63,8 +68,9 @@ public final class TransactionDtos {
             @DecimalMin(value = "0.00000001", message = "Exchange rate must be greater than zero")
             BigDecimal exchangeRate,
 
-            @NotNull(message = "Transfer date is required")
-            LocalDate transferDate,
+            @NotNull(message = "Transfer date and time is required")
+            @JsonDeserialize(using = FlexibleLocalDateTimeDeserializer.class)
+            LocalDateTime transferDate,
 
             @Size(max = 500, message = "Description cannot exceed 500 characters")
             String description
@@ -85,7 +91,7 @@ public final class TransactionDtos {
             String baseAmount,
             String baseCurrencyCode,
             String exchangeRateToBase,
-            LocalDate transactionDate,
+            LocalDateTime transactionDate,
             String description,
             Instant createdAt
     ) {}
@@ -101,7 +107,7 @@ public final class TransactionDtos {
             String destinationAmount,
             String destinationCurrencyCode,
             String exchangeRate,
-            LocalDate transferDate,
+            LocalDateTime transferDate,
             String description,
             Instant createdAt
     ) {}

@@ -180,7 +180,8 @@ public class BudgetService {
 
         // Overall budget spending: if categories are allocated, sum qualifying allocated categories; otherwise all expenses
         BigDecimal totalSpent = allocations.isEmpty()
-                ? transactionRepository.sumTotalExpensesInPeriod(userId, budget.getStartDate(), budget.getEndDate())
+                ? transactionRepository.sumTotalExpensesInPeriod(
+                        userId, budget.getStartDate().atStartOfDay(), budget.getEndDate().plusDays(1).atStartOfDay())
                 : allocations.stream()
                         .map(bc -> spentByCategory.getOrDefault(bc.getCategoryId(), BigDecimal.ZERO))
                         .reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -283,7 +284,8 @@ public class BudgetService {
             catResponses = List.of();
             totalSpent = totalSpentCache.computeIfAbsent(
                     periodKey,
-                    k -> transactionRepository.sumTotalExpensesInPeriod(userId, k.start(), k.end())
+                    k -> transactionRepository.sumTotalExpensesInPeriod(
+                            userId, k.start().atStartOfDay(), k.end().plusDays(1).atStartOfDay())
             );
         } else {
             Map<UUID, BigDecimal> spentByCategory = spentByCatCache.computeIfAbsent(
@@ -333,7 +335,8 @@ public class BudgetService {
 
     private Map<UUID, BigDecimal> loadSpentByCategory(UUID userId, LocalDate start, LocalDate end) {
         Map<UUID, BigDecimal> map = new HashMap<>();
-        for (Object[] row : transactionRepository.sumExpensesByCategoryInPeriod(userId, start, end)) {
+        for (Object[] row : transactionRepository.sumExpensesByCategoryInPeriod(
+                userId, start.atStartOfDay(), end.plusDays(1).atStartOfDay())) {
             if (row[0] instanceof UUID catId && row[1] instanceof BigDecimal sum) {
                 map.put(catId, sum);
             }

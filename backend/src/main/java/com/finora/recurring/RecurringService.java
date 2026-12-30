@@ -340,7 +340,7 @@ public class RecurringService {
                         rule.getDestinationAccountId(),
                         rule.getAmount(),
                         null,
-                        scheduledDate,
+                        scheduledDate.atStartOfDay(),
                         desc
                 ));
             } else {
@@ -352,7 +352,7 @@ public class RecurringService {
                         rule.getAccountId(),
                         rule.getCategoryId(),
                         rule.getAmount(),
-                        scheduledDate,
+                        scheduledDate.atStartOfDay(),
                         desc,
                         null
                 ));

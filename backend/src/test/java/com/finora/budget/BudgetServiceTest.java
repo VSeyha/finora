@@ -59,9 +59,9 @@ class BudgetServiceTest {
         budget.setTotalAmount(new BigDecimal("1000.0000"));
         budget.setCurrencyCode("USD");
 
-        when(transactionRepository.sumExpensesByCategoryInPeriod(userId, start, end)).thenReturn(List.of());
+        when(transactionRepository.sumExpensesByCategoryInPeriod(userId, start.atStartOfDay(), end.plusDays(1).atStartOfDay())).thenReturn(List.of());
         when(budgetCategoryRepository.findByBudgetId(budgetId)).thenReturn(List.of());
-        when(transactionRepository.sumTotalExpensesInPeriod(userId, start, end)).thenReturn(new BigDecimal("850.0000"));
+        when(transactionRepository.sumTotalExpensesInPeriod(userId, start.atStartOfDay(), end.plusDays(1).atStartOfDay())).thenReturn(new BigDecimal("850.0000"));
 
         // First evaluation: 80% not sent yet -> sends BUDGET_80
         when(alertLogRepository.existsByBudgetIdAndBudgetCategoryIdIsNullAndThresholdPercentAndPeriodStart(budgetId, (short) 80, start))

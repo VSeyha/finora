@@ -196,7 +196,9 @@ public class SavingsService {
         ledgerTx.setBaseCurrencyCode(user.getBaseCurrencyCode());
         ledgerTx.setExchangeRateToBase(srcToBase);
         ledgerTx.setBaseAmount(MoneyMath.scaleForStorage(MoneyMath.convert(sourceAmount, srcToBase, baseDigits)));
-        ledgerTx.setTransactionDate(request.contributionDate());
+        ledgerTx.setTransactionDate(request.contributionDate().equals(LocalDate.now())
+                ? java.time.LocalDateTime.now().withNano(0)
+                : request.contributionDate().atStartOfDay());
         ledgerTx.setDescription(contrib.getNote() != null ? contrib.getNote() : "Savings allocation → " + goal.getName());
         transactionRepository.save(ledgerTx);
 

@@ -23,6 +23,7 @@ import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -88,7 +89,7 @@ class TransactionServiceTest {
 
         var req = new TransactionDtos.CreateTransactionRequest(
                 TransactionType.EXPENSE, accountId, categoryId,
-                new BigDecimal("25.00"), LocalDate.now(), "Lunch", null
+                new BigDecimal("25.00"), LocalDateTime.now(), "Lunch", null
         );
 
         assertThatThrownBy(() -> transactionService.createTransaction(userId, req))
@@ -140,7 +141,7 @@ class TransactionServiceTest {
 
         var req = new TransactionDtos.CreateTransferRequest(
                 srcId, dstId, new BigDecimal("100.00"), new BigDecimal("4050.00000000"),
-                LocalDate.of(2026, 12, 24), "Top up KHR wallet"
+                LocalDateTime.of(2026, 12, 24, 14, 30), "Top up KHR wallet"
         );
 
         TransactionDtos.TransferResponse res = transactionService.createTransfer(userId, req);
@@ -172,7 +173,7 @@ class TransactionServiceTest {
         tx.setType(TransactionType.EXPENSE);
         tx.setAmount(new BigDecimal("25.0000"));
         tx.setCurrencyCode("USD");
-        tx.setTransactionDate(LocalDate.of(2026, 12, 24));
+        tx.setTransactionDate(LocalDateTime.of(2026, 12, 24, 12, 15));
 
         when(transactionRepository.findByIdAndUserIdAndDeletedAtIsNull(txId, userId)).thenReturn(Optional.of(tx));
         when(accountRepository.findByIdAndUserIdForUpdate(accountId, userId)).thenReturn(Optional.of(bank));

@@ -6,7 +6,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -44,7 +44,7 @@ public class Transfer {
     private BigDecimal exchangeRate = BigDecimal.ONE;
 
     @Column(name = "transfer_date", nullable = false)
-    private LocalDate transferDate;
+    private LocalDateTime transferDate;
 
     @Column(name = "description", length = 500)
     private String description;
@@ -88,8 +88,8 @@ public class Transfer {
     public void setDestinationCurrencyCode(String destinationCurrencyCode) { this.destinationCurrencyCode = destinationCurrencyCode; }
     public BigDecimal getExchangeRate() { return exchangeRate; }
     public void setExchangeRate(BigDecimal exchangeRate) { this.exchangeRate = exchangeRate; }
-    public LocalDate getTransferDate() { return transferDate; }
-    public void setTransferDate(LocalDate transferDate) { this.transferDate = transferDate; }
+    public LocalDateTime getTransferDate() { return transferDate; }
+    public void setTransferDate(LocalDateTime transferDate) { this.transferDate = transferDate; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public Instant getDeletedAt() { return deletedAt; }

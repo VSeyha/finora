@@ -205,10 +205,11 @@ public class ReportService {
         Map<UUID, Category> categories = categoryRepository.findByUserIdOrderByArchivedAscTypeAscNameAsc(userId)
                 .stream().collect(Collectors.toMap(Category::getId, Function.identity()));
         List<Transaction> txs = transactionRepository
-                .findByUserIdAndDeletedAtIsNullAndTransactionDateBetweenOrderByTransactionDateAscCreatedAtAsc(userId, fromDate, toDate);
+                .findInPeriodOrdered(userId, fromDate.atStartOfDay(), toDate.plusDays(1).atStartOfDay());
 
         StringBuilder sb = new StringBuilder("\uFEFF"); // UTF-8 BOM for Excel compatibility
-        sb.append("Date,Type,Category,Description,Original Amount,Currency,FX Rate,Base Amount,Base Currency\n");
+        sb.append("DateTime,Type,Category,Description,Original Amount,Currency,FX Rate,Base Amount,Base Currency\n");
+        var dtFmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
         for (Transaction tx : txs) {
             if ("INCOME".equalsIgnoreCase(reportType) && tx.getType() != TransactionType.INCOME) continue;
             if ("EXPENSES".equalsIgnoreCase(reportType) && tx.getType() != TransactionType.EXPENSE) continue;
@@ -218,7 +219,7 @@ public class ReportService {
             String catName = tx.getCategoryId() != null && categories.containsKey(tx.getCategoryId())
                     ? categories.get(tx.getCategoryId()).getName()
                     : "";
-            sb.append(tx.getTransactionDate()).append(',')
+            sb.append(tx.getTransactionDate().format(dtFmt)).append(',')
                     .append(tx.getType().name()).append(',')
                     .append(csvEscape(catName)).append(',')
                     .append(csvEscape(tx.getDescription() != null ? tx.getDescription() : "")).append(',')
@@ -286,7 +287,8 @@ public class ReportService {
     private PeriodTotals loadIncomeExpenseTotals(UUID userId, LocalDate start, LocalDate end) {
         BigDecimal income = BigDecimal.ZERO;
         BigDecimal expenses = BigDecimal.ZERO;
-        for (Object[] row : transactionRepository.sumIncomeAndExpenseInPeriod(userId, start, end)) {
+        for (Object[] row : transactionRepository.sumIncomeAndExpenseInPeriod(
+                userId, start.atStartOfDay(), end.plusDays(1).atStartOfDay())) {
             if (row[0] instanceof TransactionType type && row[1] instanceof BigDecimal sum) {
                 if (type == TransactionType.INCOME) income = sum;
                 else if (type == TransactionType.EXPENSE) expenses = sum;
@@ -300,7 +302,8 @@ public class ReportService {
     }
 
     private MonthlySeriesResult buildMonthlySeriesWithTotals(UUID userId, LocalDate start, LocalDate end, int digits) {
-        List<Object[]> rows = transactionRepository.sumMonthlyIncomeAndExpenseInPeriod(userId, start, end);
+        List<Object[]> rows = transactionRepository.sumMonthlyIncomeAndExpenseInPeriod(
+                userId, start.atStartOfDay(), end.plusDays(1).atStartOfDay());
 
         Map<YearMonth, BigDecimal> incomeByMonth = new LinkedHashMap<>();
         Map<YearMonth, BigDecimal> expenseByMonth = new LinkedHashMap<>();
@@ -352,7 +355,8 @@ public class ReportService {
             LocalDate end,
             int digits
     ) {
-        List<Object[]> rows = transactionRepository.sumByCategoryAndTypeInPeriod(userId, type, start, end);
+        List<Object[]> rows = transactionRepository.sumByCategoryAndTypeInPeriod(
+                userId, type, start.atStartOfDay(), end.plusDays(1).atStartOfDay());
         Map<UUID, Category> categories = categoryRepository.findByUserIdOrderByArchivedAscTypeAscNameAsc(userId)
                 .stream().collect(Collectors.toMap(Category::getId, Function.identity()));
 

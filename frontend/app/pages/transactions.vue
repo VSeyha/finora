@@ -59,7 +59,7 @@
         </UFormField>
 
         <UFormField :label="t.transactions.date" required>
-          <UInput v-model="txForm.transactionDate" type="date" class="w-full" required />
+          <UInput v-model="txForm.transactionDate" type="datetime-local" class="w-full" required />
         </UFormField>
 
         <UFormField :label="t.transactions.description" class="sm:col-span-2">
@@ -99,7 +99,7 @@
         </UFormField>
 
         <UFormField :label="t.transactions.transferDate" required>
-          <UInput v-model="transferForm.transferDate" type="date" class="w-full" required />
+          <UInput v-model="transferForm.transferDate" type="datetime-local" class="w-full" required />
         </UFormField>
 
         <UFormField :label="t.transactions.exchangeRate">
@@ -214,7 +214,7 @@
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
               <div class="font-semibold text-sm text-slate-900 truncate">{{ tx.description || tx.categoryName || tx.type }}</div>
-              <div class="text-xs text-slate-500 mt-0.5">{{ tx.transactionDate }} · {{ tx.accountName }}</div>
+              <div class="text-xs text-slate-500 mt-0.5">{{ formatTransactionDateTime(tx.transactionDate) }} · {{ tx.accountName }}</div>
             </div>
             <div
               class="font-bold text-sm whitespace-nowrap shrink-0"
@@ -262,7 +262,7 @@
               </td>
             </tr>
             <tr v-for="tx in pageData.content" :key="tx.id" class="hover:bg-slate-50/70">
-              <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ tx.transactionDate }}</td>
+              <td class="px-4 py-3 text-slate-500 whitespace-nowrap">{{ formatTransactionDateTime(tx.transactionDate) }}</td>
               <td class="px-4 py-3 font-medium text-slate-900">{{ tx.description || '—' }}</td>
               <td class="px-4 py-3 text-slate-600">{{ tx.categoryName || t.transactions.internalTransfer }}</td>
               <td class="px-4 py-3 text-slate-600">{{ tx.accountName }}</td>
@@ -318,7 +318,6 @@ const { t } = useI18n()
 const { confirm } = useConfirm()
 const snackbar = useSnackbar()
 const cache = useApiCache()
-const today = new Date().toISOString().slice(0, 10)
 let searchDebounceTimer: ReturnType<typeof setTimeout> | null = null
 
 const allAccounts = ref<AccountItem[]>([])
@@ -339,7 +338,7 @@ const txForm = reactive({
   accountId: '',
   categoryId: '',
   amount: '',
-  transactionDate: today,
+  transactionDate: nowLocalDateTimeInput(),
   description: '',
 })
 
@@ -348,7 +347,7 @@ const transferForm = reactive({
   destinationAccountId: '',
   amount: '',
   exchangeRate: '',
-  transferDate: today,
+  transferDate: nowLocalDateTimeInput(),
   description: '',
 })
 
@@ -502,6 +501,7 @@ async function submitTransaction() {
     })
     txForm.amount = ''
     txForm.description = ''
+    txForm.transactionDate = nowLocalDateTimeInput()
     showForm.value = false
     snackbar.success(t.value.feedback.txCreated)
     cache.invalidate(['tx:', 'dashboard:', 'accounts:', 'budgets', 'reports:'])
@@ -535,6 +535,7 @@ async function submitTransfer() {
     })
     transferForm.amount = ''
     transferForm.description = ''
+    transferForm.transferDate = nowLocalDateTimeInput()
     showForm.value = false
     snackbar.success(t.value.feedback.transferCreated)
     cache.invalidate(['tx:', 'dashboard:', 'accounts:', 'budgets', 'reports:'])

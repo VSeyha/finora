@@ -6,7 +6,7 @@ import org.hibernate.type.SqlTypes;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
@@ -57,7 +57,7 @@ public class Transaction {
     private BigDecimal baseAmount;
 
     @Column(name = "transaction_date", nullable = false)
-    private LocalDate transactionDate;
+    private LocalDateTime transactionDate;
 
     @Column(name = "description", length = 500)
     private String description;
@@ -109,8 +109,8 @@ public class Transaction {
     public void setExchangeRateToBase(BigDecimal exchangeRateToBase) { this.exchangeRateToBase = exchangeRateToBase; }
     public BigDecimal getBaseAmount() { return baseAmount; }
     public void setBaseAmount(BigDecimal baseAmount) { this.baseAmount = baseAmount; }
-    public LocalDate getTransactionDate() { return transactionDate; }
-    public void setTransactionDate(LocalDate transactionDate) { this.transactionDate = transactionDate; }
+    public LocalDateTime getTransactionDate() { return transactionDate; }
+    public void setTransactionDate(LocalDateTime transactionDate) { this.transactionDate = transactionDate; }
     public String getDescription() { return description; }
     public void setDescription(String description) { this.description = description; }
     public Instant getDeletedAt() { return deletedAt; }

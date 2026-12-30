@@ -25,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -87,10 +88,10 @@ public class TransactionService {
 
             if (filter != null) {
                 if (filter.fromDate() != null) {
-                    predicates.add(cb.greaterThanOrEqualTo(root.get("transactionDate"), filter.fromDate()));
+                    predicates.add(cb.greaterThanOrEqualTo(root.get("transactionDate"), filter.fromDate().atStartOfDay()));
                 }
                 if (filter.toDate() != null) {
-                    predicates.add(cb.lessThanOrEqualTo(root.get("transactionDate"), filter.toDate()));
+                    predicates.add(cb.lessThan(root.get("transactionDate"), filter.toDate().plusDays(1).atStartOfDay()));
                 }
                 if (filter.accountId() != null) {
                     predicates.add(cb.equal(root.get("accountId"), filter.accountId()));
@@ -187,7 +188,7 @@ public class TransactionService {
         BigDecimal fxRate = resolveFxRate(
                 account.getCurrencyCode(),
                 user.getBaseCurrencyCode(),
-                request.transactionDate(),
+                request.transactionDate().toLocalDate(),
                 request.exchangeRateToBase()
         );
         BigDecimal baseAmount = MoneyMath.scaleForStorage(MoneyMath.convert(scaledAmount, fxRate, baseDigits));
@@ -212,7 +213,7 @@ public class TransactionService {
 
         auditService.record(userId, "TRANSACTION", tx.getId(), "CREATE", null, snapshotTx(tx));
         if (tx.getType() == TransactionType.EXPENSE && budgetService != null) {
-            budgetService.evaluateAlertsForDate(userId, tx.getTransactionDate());
+            budgetService.evaluateAlertsForDate(userId, tx.getTransactionDate().toLocalDate());
         }
         return toResponse(tx, account, category, currencies);
     }
@@ -262,7 +263,7 @@ public class TransactionService {
         BigDecimal newAmount = request.amount() != null
                 ? MoneyMath.scaleForStorage(MoneyMath.scaleForCurrency(request.amount(), acctDigits))
                 : tx.getAmount();
-        LocalDate newDate = request.transactionDate() != null ? request.transactionDate() : tx.getTransactionDate();
+        LocalDateTime newDate = request.transactionDate() != null ? request.transactionDate() : tx.getTransactionDate();
 
         // Reverse old effect, apply new effect
         balanceEngine.reverse(oldAccount, tx.getType(), tx.getAmount());
@@ -274,7 +275,7 @@ public class TransactionService {
 
         BigDecimal fxRate = newAccount.getCurrencyCode().equals(tx.getCurrencyCode())
                 ? tx.getExchangeRateToBase()
-                : resolveFxRate(newAccount.getCurrencyCode(), tx.getBaseCurrencyCode(), newDate, null);
+                : resolveFxRate(newAccount.getCurrencyCode(), tx.getBaseCurrencyCode(), newDate.toLocalDate(), null);
         BigDecimal newBaseAmount = MoneyMath.scaleForStorage(MoneyMath.convert(newAmount, fxRate, baseDigits));
 
         tx.setAccountId(newAccount.getId());
@@ -291,7 +292,7 @@ public class TransactionService {
 
         auditService.record(userId, "TRANSACTION", tx.getId(), "UPDATE", before, snapshotTx(tx));
         if (tx.getType() == TransactionType.EXPENSE && budgetService != null) {
-            budgetService.evaluateAlertsForDate(userId, tx.getTransactionDate());
+            budgetService.evaluateAlertsForDate(userId, tx.getTransactionDate().toLocalDate());
         }
         return toResponse(tx, newAccount, category, currencies);
     }
@@ -344,7 +345,7 @@ public class TransactionService {
         int baseDigits = minorDigits(currencies, user.getBaseCurrencyCode());
 
         BigDecimal sourceAmount = MoneyMath.scaleForStorage(MoneyMath.scaleForCurrency(request.amount(), srcDigits));
-        BigDecimal rate = resolveFxRate(source.getCurrencyCode(), dest.getCurrencyCode(), request.transferDate(), request.exchangeRate());
+        BigDecimal rate = resolveFxRate(source.getCurrencyCode(), dest.getCurrencyCode(), request.transferDate().toLocalDate(), request.exchangeRate());
         BigDecimal destAmount = MoneyMath.scaleForStorage(MoneyMath.convert(sourceAmount, rate, dstDigits));
 
         // Atomic balance mutation
@@ -367,8 +368,8 @@ public class TransactionService {
         transfer = transferRepository.save(transfer);
 
         String baseCode = user.getBaseCurrencyCode();
-        BigDecimal srcToBase = resolveFxRate(source.getCurrencyCode(), baseCode, request.transferDate(), null);
-        BigDecimal dstToBase = resolveFxRate(dest.getCurrencyCode(), baseCode, request.transferDate(), null);
+        BigDecimal srcToBase = resolveFxRate(source.getCurrencyCode(), baseCode, request.transferDate().toLocalDate(), null);
+        BigDecimal dstToBase = resolveFxRate(dest.getCurrencyCode(), baseCode, request.transferDate().toLocalDate(), null);
 
         String desc = transfer.getDescription() != null
                 ? transfer.getDescription()
