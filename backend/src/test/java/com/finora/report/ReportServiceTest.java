@@ -2,9 +2,11 @@ package com.finora.report;
 
 import com.finora.account.AccountService;
 import com.finora.budget.BudgetService;
+import com.finora.category.Category;
 import com.finora.category.CategoryRepository;
 import com.finora.common.currency.Currency;
 import com.finora.common.currency.CurrencyRepository;
+import com.finora.common.error.FinoraException;
 import com.finora.savings.SavingsService;
 import com.finora.transaction.Transaction;
 import com.finora.transaction.TransactionRepository;
@@ -27,6 +29,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -129,5 +132,114 @@ class ReportServiceTest {
         byte[] pdf = reportService.exportPdf(userId, "CASH_FLOW", from, to);
         String pdfHead = new String(pdf, 0, 8, StandardCharsets.ISO_8859_1);
         assertThat(pdfHead).startsWith("%PDF-1.4");
+    }
+
+    @Test
+    void dashboardExpensesComputesDayWeekMonthAndYearRangesAndDeltas() {
+        UUID userId = UUID.randomUUID();
+        UUID foodId = UUID.randomUUID();
+        LocalDate ref = LocalDate.of(2026, 12, 31); // Thursday
+
+        User user = new User();
+        user.setId(userId);
+        user.setBaseCurrencyCode("USD");
+
+        Currency usd = mock(Currency.class);
+        when(usd.getSymbol()).thenReturn("$");
+        when(usd.getMinorUnitDigits()).thenReturn((short) 2);
+
+        Category food = new Category();
+        food.setId(foodId);
+        food.setName("Food & Dining");
+        food.setColor("#E11D48");
+
+        when(userRepository.findById(userId)).thenReturn(Optional.of(user));
+        when(currencyRepository.findById("USD")).thenReturn(Optional.of(usd));
+        when(categoryRepository.findByUserIdOrderByArchivedAscTypeAscNameAsc(userId)).thenReturn(List.of(food));
+
+        // DAY: 2026-12-31 vs 2026-12-30
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 12, 31).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(new BigDecimal("45.0000"));
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 12, 30).atStartOfDay(), LocalDate.of(2026, 12, 31).atStartOfDay()))
+                .thenReturn(new BigDecimal("30.0000"));
+        when(transactionRepository.sumByCategoryAndTypeInPeriod(
+                userId, TransactionType.EXPENSE, LocalDate.of(2026, 12, 31).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(List.<Object[]>of(new Object[]{foodId, new BigDecimal("45.0000"), 2L}));
+
+        ReportDtos.DashboardExpenseSummaryResponse dayRes = reportService.getDashboardExpenses(userId, "day", ref);
+        assertThat(dayRes.period()).isEqualTo("DAY");
+        assertThat(dayRes.fromDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(dayRes.toDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(dayRes.totalExpenses()).isEqualTo("45.00");
+        assertThat(dayRes.previousTotalExpenses()).isEqualTo("30.00");
+        assertThat(dayRes.expenseChangePercent()).isEqualTo("50.0");
+        assertThat(dayRes.transactionCount()).isEqualTo(2L);
+        assertThat(dayRes.expenseBreakdown()).hasSize(1);
+
+        // WEEK: Mon 2026-12-28 to Sun 2027-01-03 vs Mon 2026-12-21 to Sun 2026-12-27
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 12, 28).atStartOfDay(), LocalDate.of(2027, 1, 4).atStartOfDay()))
+                .thenReturn(new BigDecimal("200.0000"));
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 12, 21).atStartOfDay(), LocalDate.of(2026, 12, 28).atStartOfDay()))
+                .thenReturn(new BigDecimal("250.0000"));
+        when(transactionRepository.sumByCategoryAndTypeInPeriod(
+                userId, TransactionType.EXPENSE, LocalDate.of(2026, 12, 28).atStartOfDay(), LocalDate.of(2027, 1, 4).atStartOfDay()))
+                .thenReturn(List.<Object[]>of(new Object[]{foodId, new BigDecimal("200.0000"), 5L}));
+
+        ReportDtos.DashboardExpenseSummaryResponse weekRes = reportService.getDashboardExpenses(userId, "WEEK", ref);
+        assertThat(weekRes.period()).isEqualTo("WEEK");
+        assertThat(weekRes.fromDate()).isEqualTo(LocalDate.of(2026, 12, 28));
+        assertThat(weekRes.toDate()).isEqualTo(LocalDate.of(2027, 1, 3));
+        assertThat(weekRes.totalExpenses()).isEqualTo("200.00");
+        assertThat(weekRes.expenseChangePercent()).isEqualTo("-20.0");
+        assertThat(weekRes.transactionCount()).isEqualTo(5L);
+
+        // MONTH: 2026-12-01 to 2026-12-31 vs 2026-11-01 to 2026-11-30
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 12, 1).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(new BigDecimal("1200.0000"));
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 11, 1).atStartOfDay(), LocalDate.of(2026, 12, 1).atStartOfDay()))
+                .thenReturn(new BigDecimal("1000.0000"));
+        when(transactionRepository.sumByCategoryAndTypeInPeriod(
+                userId, TransactionType.EXPENSE, LocalDate.of(2026, 12, 1).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(List.of());
+
+        ReportDtos.DashboardExpenseSummaryResponse monthRes = reportService.getDashboardExpenses(userId, "MONTH", ref);
+        assertThat(monthRes.period()).isEqualTo("MONTH");
+        assertThat(monthRes.fromDate()).isEqualTo(LocalDate.of(2026, 12, 1));
+        assertThat(monthRes.toDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(monthRes.totalExpenses()).isEqualTo("1200.00");
+        assertThat(monthRes.expenseChangePercent()).isEqualTo("20.0");
+
+        // YEAR: 2026-01-01 to 2026-12-31 vs 2025-01-01 to 2025-12-31
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2026, 1, 1).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(new BigDecimal("15000.0000"));
+        when(transactionRepository.sumTotalExpensesInPeriod(
+                userId, LocalDate.of(2025, 1, 1).atStartOfDay(), LocalDate.of(2026, 1, 1).atStartOfDay()))
+                .thenReturn(BigDecimal.ZERO);
+        when(transactionRepository.sumByCategoryAndTypeInPeriod(
+                userId, TransactionType.EXPENSE, LocalDate.of(2026, 1, 1).atStartOfDay(), LocalDate.of(2027, 1, 1).atStartOfDay()))
+                .thenReturn(List.<Object[]>of(new Object[]{foodId, new BigDecimal("15000.0000"), 120L}));
+
+        ReportDtos.DashboardExpenseSummaryResponse yearRes = reportService.getDashboardExpenses(userId, "YEAR", ref);
+        assertThat(yearRes.period()).isEqualTo("YEAR");
+        assertThat(yearRes.fromDate()).isEqualTo(LocalDate.of(2026, 1, 1));
+        assertThat(yearRes.toDate()).isEqualTo(LocalDate.of(2026, 12, 31));
+        assertThat(yearRes.totalExpenses()).isEqualTo("15000.00");
+        assertThat(yearRes.expenseChangePercent()).isEqualTo("100.0");
+        assertThat(yearRes.transactionCount()).isEqualTo(120L);
+    }
+
+    @Test
+    void dashboardExpensesRejectsInvalidPeriod() {
+        UUID userId = UUID.randomUUID();
+        assertThatThrownBy(() -> reportService.getDashboardExpenses(userId, "QUARTER", LocalDate.of(2026, 12, 31)))
+                .isInstanceOf(FinoraException.class)
+                .hasMessageContaining("DAY, WEEK, MONTH, YEAR");
     }
 }

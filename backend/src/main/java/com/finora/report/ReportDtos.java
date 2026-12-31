@@ -51,6 +51,19 @@ public final class ReportDtos {
             List<TransactionDtos.TransactionResponse> recentTransactions
     ) {}
 
+    public record DashboardExpenseSummaryResponse(
+            String period,
+            LocalDate fromDate,
+            LocalDate toDate,
+            String baseCurrencyCode,
+            String baseCurrencySymbol,
+            String totalExpenses,
+            String previousTotalExpenses,
+            String expenseChangePercent,
+            long transactionCount,
+            List<CategoryBreakdownItem> expenseBreakdown
+    ) {}
+
     public record CategoryReportResponse(
             String reportType,
             LocalDate fromDate,

@@ -31,6 +31,15 @@ public class ReportController {
         return reportService.getDashboardSummary(currentUser.id(), months);
     }
 
+    @GetMapping("/dashboard/expenses")
+    public ReportDtos.DashboardExpenseSummaryResponse dashboardExpenses(
+            @AuthenticationPrincipal AuthenticatedUser currentUser,
+            @RequestParam(defaultValue = "MONTH") String period,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate referenceDate
+    ) {
+        return reportService.getDashboardExpenses(currentUser.id(), period, referenceDate);
+    }
+
     @GetMapping("/reports/monthly")
     public ReportDtos.MonthlyReportResponse monthlyReport(
             @AuthenticationPrincipal AuthenticatedUser currentUser,

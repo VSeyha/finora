@@ -25,9 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.TextStyle;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -117,6 +119,85 @@ public class ReportService {
                 activeBudgets,
                 savingsGoals,
                 recentTxs
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public ReportDtos.DashboardExpenseSummaryResponse getDashboardExpenses(
+            UUID userId,
+            String period,
+            LocalDate referenceDate
+    ) {
+        String normalizedPeriod = period == null || period.isBlank()
+                ? "MONTH"
+                : period.trim().toUpperCase(Locale.ROOT);
+        LocalDate ref = referenceDate != null ? referenceDate : LocalDate.now();
+
+        LocalDate fromDate;
+        LocalDate toDate;
+        LocalDate prevFromDate;
+        LocalDate prevToDate;
+
+        switch (normalizedPeriod) {
+            case "DAY" -> {
+                fromDate = ref;
+                toDate = ref;
+                prevFromDate = ref.minusDays(1);
+                prevToDate = ref.minusDays(1);
+            }
+            case "WEEK" -> {
+                fromDate = ref.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+                toDate = ref.with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+                prevFromDate = fromDate.minusWeeks(1);
+                prevToDate = toDate.minusWeeks(1);
+            }
+            case "MONTH" -> {
+                YearMonth ym = YearMonth.from(ref);
+                YearMonth prevYm = ym.minusMonths(1);
+                fromDate = ym.atDay(1);
+                toDate = ym.atEndOfMonth();
+                prevFromDate = prevYm.atDay(1);
+                prevToDate = prevYm.atEndOfMonth();
+            }
+            case "YEAR" -> {
+                fromDate = LocalDate.of(ref.getYear(), 1, 1);
+                toDate = LocalDate.of(ref.getYear(), 12, 31);
+                prevFromDate = LocalDate.of(ref.getYear() - 1, 1, 1);
+                prevToDate = LocalDate.of(ref.getYear() - 1, 12, 31);
+            }
+            default -> throw FinoraException.badRequest(
+                    "invalid-expense-period",
+                    "Period must be one of DAY, WEEK, MONTH, YEAR."
+            );
+        }
+
+        CurrencyMeta base = resolveUserBaseCurrency(userId);
+        BigDecimal currentTotal = transactionRepository.sumTotalExpensesInPeriod(
+                userId, fromDate.atStartOfDay(), toDate.plusDays(1).atStartOfDay());
+        BigDecimal previousTotal = transactionRepository.sumTotalExpensesInPeriod(
+                userId, prevFromDate.atStartOfDay(), prevToDate.plusDays(1).atStartOfDay());
+
+        currentTotal = currentTotal != null ? currentTotal : BigDecimal.ZERO;
+        previousTotal = previousTotal != null ? previousTotal : BigDecimal.ZERO;
+
+        List<ReportDtos.CategoryBreakdownItem> expenseBreakdown = buildCategoryBreakdown(
+                userId, TransactionType.EXPENSE, fromDate, toDate, base.digits()
+        );
+        long transactionCount = expenseBreakdown.stream()
+                .mapToLong(ReportDtos.CategoryBreakdownItem::transactionCount)
+                .sum();
+
+        return new ReportDtos.DashboardExpenseSummaryResponse(
+                normalizedPeriod,
+                fromDate,
+                toDate,
+                base.code(),
+                base.symbol(),
+                MoneyMath.formatAmount(currentTotal, base.digits()),
+                MoneyMath.formatAmount(previousTotal, base.digits()),
+                percentChange(currentTotal, previousTotal),
+                transactionCount,
+                expenseBreakdown
         );
     }
 

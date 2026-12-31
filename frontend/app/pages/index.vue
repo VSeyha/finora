@@ -39,6 +39,43 @@
     <PageSkeleton v-if="loading" variant="dashboard" />
 
     <template v-else>
+    <!-- Expense Period Filter Bar (Day / Week / Month / Year) -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-2.5 shadow-xs">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+          <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+          </svg>
+          {{ t.dashboard.expenseFilter }}
+        </span>
+        <div
+          class="inline-flex rounded-lg bg-slate-100 p-1 text-xs font-medium"
+          role="group"
+          :aria-label="t.dashboard.expenseFilter"
+        >
+          <button
+            v-for="opt in expensePeriodOptions"
+            :key="opt.value"
+            type="button"
+            class="px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+            :class="expensePeriod === opt.value ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-500 hover:text-slate-900'"
+            :aria-pressed="expensePeriod === opt.value"
+            @click="switchExpensePeriod(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 text-xs">
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-semibold">
+          {{ activeExpensePeriodLabel }}
+        </span>
+        <span v-if="expenseDateRangeLabel" class="text-slate-500">
+          {{ expenseDateRangeLabel }}
+        </span>
+      </div>
+    </div>
+
     <!-- Row 1: KPI Summary Strip (2x2 on mobile, 4-col on desktop) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
@@ -67,13 +104,22 @@
 
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
         <div class="flex items-center justify-between gap-1">
-          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">{{ t.dashboard.expenses }}</span>
+          <span class="text-xs sm:text-sm font-medium text-slate-600 truncate">
+            {{ t.dashboard.expenses }} · {{ activeExpensePeriodLabel }}
+          </span>
           <span class="text-[10px] sm:text-xs font-semibold px-1.5 sm:px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 shrink-0">
-            {{ Number(summary?.expenseChangePercent || 0) >= 0 ? '+' : '' }}{{ summary?.expenseChangePercent || '0.0' }}%
+            {{ Number(displayedExpenseChangePercent) >= 0 ? '+' : '' }}{{ displayedExpenseChangePercent }}%
           </span>
         </div>
-        <div class="text-lg sm:text-2xl font-bold text-slate-900 truncate">{{ sym }}{{ summary?.monthlyExpenses || '0.00' }}</div>
-        <p class="text-[11px] sm:text-xs text-slate-500 truncate">{{ summary?.expenseBreakdown.length || 0 }} {{ t.dashboard.activeCategories }}</p>
+        <div
+          class="text-lg sm:text-2xl font-bold text-slate-900 truncate transition-opacity duration-150"
+          :class="expenseLoading ? 'opacity-50' : 'opacity-100'"
+        >
+          {{ sym }}{{ displayedExpenses }}
+        </div>
+        <p class="text-[11px] sm:text-xs text-slate-500 truncate">
+          {{ displayedExpenseBreakdown.length }} {{ t.dashboard.activeCategories }} · {{ activeExpenseComparisonLabel }}
+        </p>
       </div>
 
       <div class="bg-white border border-slate-200 rounded-xl p-3.5 sm:p-5 shadow-xs space-y-1.5 sm:space-y-2 min-w-0">
@@ -103,14 +149,19 @@
       </div>
 
       <div class="lg:col-span-4 bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-3">
-        <div class="flex items-center justify-between">
-          <h2 class="text-base font-semibold text-slate-900">{{ t.dashboard.expensesByCategory }}</h2>
-          <span class="text-xs text-slate-500">{{ summary?.currentMonth }}</span>
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-base font-semibold text-slate-900 truncate">{{ t.dashboard.expensesByCategory }}</h2>
+          <span class="text-xs text-slate-500 shrink-0">{{ expenseDateRangeLabel || activeExpensePeriodLabel }}</span>
         </div>
-        <div v-if="!summary || summary.expenseBreakdown.length === 0" class="h-[250px] flex items-center justify-center text-sm text-slate-400">
-          {{ t.dashboard.noExpensesMonth }}
+        <div
+          class="transition-opacity duration-150"
+          :class="expenseLoading ? 'opacity-50' : 'opacity-100'"
+        >
+          <div v-if="displayedExpenseBreakdown.length === 0" class="h-[250px] flex items-center justify-center text-sm text-slate-400">
+            {{ emptyExpensesText }}
+          </div>
+          <FinanceChart v-else :option="donutChartOption" height="250px" />
         </div>
-        <FinanceChart v-else :option="donutChartOption" height="250px" />
       </div>
     </div>
 
@@ -197,7 +248,7 @@
 </template>
 
 <script setup lang="ts">
-import type { DashboardSummary } from '~/types/finance'
+import type { DashboardExpenseSummary, DashboardSummary, ExpensePeriod } from '~/types/finance'
 
 definePageMeta({ middleware: 'auth' })
 
@@ -208,7 +259,76 @@ const cache = useApiCache()
 const trendMonths = ref(6)
 const summary = ref<DashboardSummary | null>(null)
 const loading = ref(true)
-const sym = computed(() => summary.value?.baseCurrencySymbol || '$')
+const expensePeriod = ref<ExpensePeriod>('MONTH')
+const expenseSummary = ref<DashboardExpenseSummary | null>(null)
+const expenseLoading = ref(false)
+let expenseReqSeq = 0
+
+const sym = computed(() => expenseSummary.value?.baseCurrencySymbol || summary.value?.baseCurrencySymbol || '$')
+
+const expensePeriodOptions = computed<{ value: ExpensePeriod; label: string }[]>(() => [
+  { value: 'DAY', label: t.value.dashboard.filterDay },
+  { value: 'WEEK', label: t.value.dashboard.filterWeek },
+  { value: 'MONTH', label: t.value.dashboard.filterMonth },
+  { value: 'YEAR', label: t.value.dashboard.filterYear },
+])
+
+const activeExpensePeriodLabel = computed(() => {
+  switch (expensePeriod.value) {
+    case 'DAY': return t.value.dashboard.periodDay
+    case 'WEEK': return t.value.dashboard.periodWeek
+    case 'YEAR': return t.value.dashboard.periodYear
+    default: return t.value.dashboard.periodMonth
+  }
+})
+
+const activeExpenseComparisonLabel = computed(() => {
+  switch (expensePeriod.value) {
+    case 'DAY': return t.value.dashboard.vsPrevDay
+    case 'WEEK': return t.value.dashboard.vsPrevWeek
+    case 'YEAR': return t.value.dashboard.vsPrevYear
+    default: return t.value.dashboard.vsPrevMonth
+  }
+})
+
+const emptyExpensesText = computed(() => {
+  switch (expensePeriod.value) {
+    case 'DAY': return t.value.dashboard.noExpensesDay
+    case 'WEEK': return t.value.dashboard.noExpensesWeek
+    case 'YEAR': return t.value.dashboard.noExpensesYear
+    default: return t.value.dashboard.noExpensesMonth
+  }
+})
+
+const displayedExpenses = computed(() => {
+  if (expenseSummary.value) return expenseSummary.value.totalExpenses
+  return summary.value?.monthlyExpenses || '0.00'
+})
+
+const displayedExpenseChangePercent = computed(() => {
+  if (expenseSummary.value) return expenseSummary.value.expenseChangePercent
+  return summary.value?.expenseChangePercent || '0.0'
+})
+
+const displayedExpenseBreakdown = computed(() => {
+  if (expenseSummary.value) return expenseSummary.value.expenseBreakdown
+  return summary.value?.expenseBreakdown || []
+})
+
+const expenseDateRangeLabel = computed(() => {
+  if (expenseSummary.value && expenseSummary.value.period === expensePeriod.value) {
+    return formatExpensePeriodRange(
+      expensePeriod.value,
+      expenseSummary.value.fromDate,
+      expenseSummary.value.toDate,
+      locale.value,
+    )
+  }
+  if (expensePeriod.value === 'MONTH' && summary.value?.currentMonth) {
+    return summary.value.currentMonth
+  }
+  return ''
+})
 
 const barChartOption = computed(() => {
   const pts = summary.value?.trend || []
@@ -247,7 +367,7 @@ const barChartOption = computed(() => {
 })
 
 const donutChartOption = computed(() => {
-  const items = summary.value?.expenseBreakdown || []
+  const items = displayedExpenseBreakdown.value
   return {
     tooltip: { trigger: 'item', formatter: '{b}: {c} ({d}%)' },
     legend: { bottom: 0, textStyle: { color: '#475569', fontSize: 11 } },
@@ -290,10 +410,45 @@ async function loadSummary() {
   }
 }
 
+async function loadExpenseSummary(period: ExpensePeriod = expensePeriod.value) {
+  const seq = ++expenseReqSeq
+  const refDate = todayLocalDate()
+  const key = `dashboard:expenses:${period}:${refDate}`
+  const cached = cache.getCached<DashboardExpenseSummary>(key)
+  if (cached) {
+    expenseSummary.value = cached
+    expenseLoading.value = false
+  } else {
+    expenseLoading.value = true
+  }
+  try {
+    const fresh = await auth.authedFetch<DashboardExpenseSummary>(
+      `${config.public.apiBase}/dashboard/expenses?period=${period}&referenceDate=${refDate}`,
+    )
+    if (seq !== expenseReqSeq) return
+    expenseSummary.value = fresh
+    cache.setCached(key, fresh)
+  } catch {
+    // handled by middleware
+  } finally {
+    if (seq === expenseReqSeq) {
+      expenseLoading.value = false
+    }
+  }
+}
+
+async function switchExpensePeriod(period: ExpensePeriod) {
+  if (expensePeriod.value === period && expenseSummary.value?.period === period) return
+  expensePeriod.value = period
+  await loadExpenseSummary(period)
+}
+
 async function switchRange(months: number) {
   trendMonths.value = months
   await loadSummary()
 }
 
-onMounted(loadSummary)
+onMounted(() => {
+  Promise.all([loadSummary(), loadExpenseSummary(expensePeriod.value)])
+})
 </script>

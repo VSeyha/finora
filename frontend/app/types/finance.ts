@@ -232,6 +232,21 @@ export interface DashboardSummary {
   recentTransactions: TransactionItem[]
 }
 
+export type ExpensePeriod = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'
+
+export interface DashboardExpenseSummary {
+  period: ExpensePeriod
+  fromDate: string
+  toDate: string
+  baseCurrencyCode: string
+  baseCurrencySymbol: string
+  totalExpenses: string
+  previousTotalExpenses: string
+  expenseChangePercent: string
+  transactionCount: number
+  expenseBreakdown: CategoryBreakdownItem[]
+}
+
 export interface CategoryReport {
   reportType: string
   fromDate: string
